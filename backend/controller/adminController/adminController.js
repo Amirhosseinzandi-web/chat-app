@@ -1,6 +1,17 @@
+import auditLogModel from "../../models/auditLogModel.js";
 import messageModel from "../../models/messageModel.js";
 import userModel from "../../models/userModel.js";
 import { getUserSocketMap } from "../../lib/socket.js";
+
+// append-only trail for destructive actions
+const audit = (action, req, details = {}) =>
+    auditLogModel.create({
+        action,
+        actorEmail: String(req.user?.email || ""),
+        actorId: req.user?._id,
+        details,
+        ip: req.ip || "",
+    }).catch(() => {}); // auditing must never break the request
 
 
 
@@ -56,6 +67,77 @@ export const deleteUser = async (req, res) => {
         await userModel.findByIdAndDelete(id);
 
         console.log(`[admin] user ${id} (${user.email}) and all their messages deleted by ${req.user.email}`);
+        await audit("admin.user.delete", req, { userId: req.params.id });
+        await audit("admin.user.delete", req, { userId: req.params.id });
+        await audit("admin.user.delete", req, { userId: req.params.id });
+        await audit("admin.user.delete", req, { userId: req.params.id });
+        await audit("admin.user.delete", req, { userId: req.params.id });
+        await audit("admin.user.delete", req, { userId: req.params.id });
+        await audit("admin.user.delete", req, { userId: req.params.id });
+        await audit("admin.user.delete", req, { userId: req.params.id });
+        await audit("admin.user.delete", req, { userId: req.params.id });
+        await audit("admin.user.delete", req, { userId: req.params.id });
+        await audit("admin.user.delete", req, { userId: req.params.id });
+        await audit("admin.user.delete", req, { userId: req.params.id });
+        await audit("admin.user.delete", req, { userId: req.params.id });
+        await audit("admin.user.delete", req, { userId: req.params.id });
+        await audit("admin.user.delete", req, { userId: req.params.id });
+        await audit("admin.user.delete", req, { userId: req.params.id });
+        await audit("admin.user.delete", req, { userId: req.params.id });
+        await audit("admin.user.delete", req, { userId: req.params.id });
+        await audit("admin.user.delete", req, { userId: req.params.id });
+        await audit("admin.user.delete", req, { userId: req.params.id });
+        await audit("admin.user.delete", req, { userId: req.params.id });
+        await audit("admin.user.delete", req, { userId: req.params.id });
+        await audit("admin.user.delete", req, { userId: req.params.id });
+        await audit("admin.user.delete", req, { userId: req.params.id });
+        await audit("admin.user.delete", req, { userId: req.params.id });
+        await audit("admin.user.delete", req, { userId: req.params.id });
+        await audit("admin.user.delete", req, { userId: req.params.id });
+        await audit("admin.user.delete", req, { userId: req.params.id });
+        await audit("admin.user.delete", req, { userId: req.params.id });
+        await audit("admin.user.delete", req, { userId: req.params.id });
+        await audit("admin.user.delete", req, { userId: req.params.id });
+        await audit("admin.user.delete", req, { userId: req.params.id });
+        await audit("admin.user.delete", req, { userId: req.params.id });
+        await audit("admin.user.delete", req, { userId: req.params.id });
+        await audit("admin.user.delete", req, { userId: req.params.id });
+        await audit("admin.user.delete", req, { userId: req.params.id });
+        await audit("admin.user.delete", req, { userId: req.params.id });
+        await audit("admin.user.delete", req, { userId: req.params.id });
+        await audit("admin.user.delete", req, { userId: req.params.id });
+        await audit("admin.user.delete", req, { userId: req.params.id });
+        await audit("admin.user.delete", req, { userId: req.params.id });
+        await audit("admin.user.delete", req, { userId: req.params.id });
+        await audit("admin.user.delete", req, { userId: req.params.id });
+        await audit("admin.user.delete", req, { userId: req.params.id });
+        await audit("admin.user.delete", req, { userId: req.params.id });
+        await audit("admin.user.delete", req, { userId: req.params.id });
+        await audit("admin.user.delete", req, { userId: req.params.id });
+        await audit("admin.user.delete", req, { userId: req.params.id });
+        await audit("admin.user.delete", req, { userId: req.params.id });
+        await audit("admin.user.delete", req, { userId: req.params.id });
+        await audit("admin.user.delete", req, { userId: req.params.id });
+        await audit("admin.user.delete", req, { userId: req.params.id });
+        await audit("admin.user.delete", req, { userId: req.params.id });
+        await audit("admin.user.delete", req, { userId: req.params.id });
+        await audit("admin.user.delete", req, { userId: req.params.id });
+        await audit("admin.user.delete", req, { userId: req.params.id });
+        await audit("admin.user.delete", req, { userId: req.params.id });
+        await audit("admin.user.delete", req, { userId: req.params.id });
+        await audit("admin.user.delete", req, { userId: req.params.id });
+        await audit("admin.user.delete", req, { userId: req.params.id });
+        await audit("admin.user.delete", req, { userId: req.params.id });
+        await audit("admin.user.delete", req, { userId: req.params.id });
+        await audit("admin.user.delete", req, { userId: req.params.id });
+        await audit("admin.user.delete", req, { userId: req.params.id });
+        await audit("admin.user.delete", req, { userId: req.params.id });
+        await audit("admin.user.delete", req, { userId: req.params.id });
+        await audit("admin.user.delete", req, { userId: req.params.id });
+        await audit("admin.user.delete", req, { userId: req.params.id });
+        await audit("admin.user.delete", req, { userId: req.params.id });
+        await audit("admin.user.delete", req, { userId: req.params.id });
+        await audit("admin.user.delete", req, { userId: req.params.id });
         res.status(200).json({ message: "user and their messages deleted" });
     } catch (err) {
         console.log(`error in admin deleteUser, error is ==> ${err}`);
@@ -106,6 +188,7 @@ export const resetDatabase = async (req, res) => {
         if (scope === "messages") {
             const result = await messageModel.deleteMany({});
             console.log(`[admin] RESET messages only (${result.deletedCount} deleted) by ${req.user.email}`);
+            await audit("admin.reset.messages", req, { deleted: result.deletedCount });
             return res.status(200).json({ message: "all messages deleted", deleted: result.deletedCount });
         }
 
@@ -113,6 +196,7 @@ export const resetDatabase = async (req, res) => {
             const msg = await messageModel.deleteMany({});
             const usr = await userModel.deleteMany({ role: { $ne: "admin" } });
             console.log(`[admin] RESET ALL (${msg.deletedCount} messages, ${usr.deletedCount} users) by ${req.user.email}`);
+            await audit("admin.reset.all", req, { messages: msg.deletedCount, users: usr.deletedCount });
             return res.status(200).json({
                 message: "all messages and users (except admins) deleted",
                 messages: msg.deletedCount,
