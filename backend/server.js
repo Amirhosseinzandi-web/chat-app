@@ -2,6 +2,7 @@ import "dotenv/config";
 import cookieParser from "cookie-parser";
 import express from "express";
 import connectToDatabase from "./lib/db.js";
+import { usersIntegrityCheck } from "./lib/integrityGuard.js";
 import { app, server } from "./lib/socket.js";
 import authRoute from "./routes/authRoute.js";
 import messageRoute from "./routes/messageRoute.js";
@@ -29,6 +30,9 @@ app.use(express.json({ limit: "1mb" }));
 app.use(cookieParser());
 
 await connectToDatabase();
+
+// baseline + shrink detection for the users collection (see lib/integrityGuard.js)
+usersIntegrityCheck();
 
 
 // *************Auth Routes*************************************
