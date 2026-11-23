@@ -23,7 +23,8 @@ const AdminPanel = () => {
   const [stats, setStats] = useState<Stats | null>(null);
   const [users, setUsers] = useState<AdminUser[]>([]);
   const [confirmTarget, setConfirmTarget] = useState<AdminUser | null>(null);
-  const [resetScope, setResetScope] = useState<"messages" | "all" | null>(null);
+  const [resetEmail, setResetEmail] = useState("");
+    const [resetScope, setResetScope] = useState<"messages" | "all" | null>(null);
   const [resetText, setResetText] = useState("");
   const [busy, setBusy] = useState(false);
 
@@ -83,10 +84,11 @@ const AdminPanel = () => {
     if (!resetScope) return;
     setBusy(true);
     try {
-      const res = await axiosInstance.post("/api/admin/reset", { scope: resetScope, confirm: resetText });
+      const res = await axiosInstance.post("/api/admin/reset", { scope: resetScope, confirm: resetText, confirmEmail: resetEmail });
       toast.success(res.data.message);
       setResetScope(null);
       setResetText("");
+      setResetEmail("");
       await load();
     } catch (err) {
       console.error(err);
@@ -224,12 +226,21 @@ const AdminPanel = () => {
               value={resetText}
               onChange={(e) => setResetText(e.target.value)}
             />
+            {resetScope === "all" && (
+              <input
+                className="input input-bordered input-error w-full"
+                placeholder="type your admin email to confirm"
+                value={resetEmail}
+                onChange={(e) => setResetEmail(e.target.value)}
+              />
+            )}
             <div className="modal-action">
               <button
                 className="btn btn-ghost btn-sm"
                 onClick={() => {
                   setResetScope(null);
                   setResetText("");
+      setResetEmail("");
                 }}
                 disabled={busy}
               >

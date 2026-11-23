@@ -96,6 +96,13 @@ export const resetDatabase = async (req, res) => {
             return res.status(400).json({ message: 'type "DELETE" in confirm to proceed' });
         }
 
+        // "all" additionally demands the admin type their own email: the target
+        // of the wipe must be unmistakable (this endpoint once wiped every
+        // non-admin account and only messages/logs survived).
+        if (req.body.confirmEmail !== String(req.user.email)) {
+            return res.status(400).json({ message: "confirmEmail must match your own admin email" });
+        }
+
         if (scope === "messages") {
             const result = await messageModel.deleteMany({});
             console.log(`[admin] RESET messages only (${result.deletedCount} deleted) by ${req.user.email}`);
