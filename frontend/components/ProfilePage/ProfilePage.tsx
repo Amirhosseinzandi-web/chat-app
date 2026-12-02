@@ -1,11 +1,12 @@
 "use client";
 
 import { useState } from "react";
-import { AtSign, Camera, Check, Mail, Pencil, User, X } from "lucide-react";
+import { AtSign, Camera, Check, KeyRound, Mail, Pencil, User, X } from "lucide-react";
 import { useAuthStore } from "@/store/useAuthStore";
 import { useRequireAuth } from "@/hooks/useRequireAuth";
 import UsernameForm from "@/components/Friend/UsernameForm";
 import imageCompression from "browser-image-compression";
+import { axiosInstance } from "@/lib/axios";
 
 const ProfilePageComponent = () => {
     const { authUser, isUpdatingProfile, updateProfile } = useAuthStore();
@@ -14,7 +15,10 @@ const ProfilePageComponent = () => {
     const [selectedImg, setSelectedImg] = useState<string | null>(null);
 
     // inline profile editing: which field is open, and its draft value
-    const [editing, setEditing] = useState<"name" | "email" | "id" | null>(null);
+    const [editing, setEditing] = useState<"name" | "email" | "id" | "pass" | null>(null);
+    const [passForm, setPassForm] = useState({ current: "", next: "", confirm: "" });
+    const [passBusy, setPassBusy] = useState(false);
+    const [passMsg, setPassMsg] = useState<{ kind: "ok" | "err"; text: string } | null>(null);
     const [draft, setDraft] = useState("");
 
     const openEdit = (field: "name" | "email" | "id") => {
@@ -36,6 +40,25 @@ const ProfilePageComponent = () => {
             await updateProfile({ email: mail });
         }
         closeEdit();
+    };
+
+    const changePassword = async () => {
+        if (passForm.next.length < 6) { setPassMsg({ kind: "err", text: "New password must be at least 6 characters" }); return; }
+        if (passForm.next !== passForm.confirm) { setPassMsg({ kind: "err", text: "New passwords do not match" }); return; }
+        setPassBusy(true); setPassMsg(null);
+        try {
+            await axiosInstance.put("/api/auth/change-password", {
+                currentPassword: passForm.current,
+                newPassword: passForm.next,
+            });
+            setPassMsg({ kind: "ok", text: "Password changed. Other devices were logged out." });
+            setPassForm({ current: "", next: "", confirm: "" });
+        } catch (err: unknown) {
+            const axiosErr = err as { response?: { data?: { message?: string } } };
+            setPassMsg({ kind: "err", text: axiosErr.response?.data?.message || "Failed to change password" });
+        } finally {
+            setPassBusy(false);
+        }
     };
 
     if (isCheckingAuth || !authUser) {
@@ -203,6 +226,53 @@ const ProfilePageComponent = () => {
                                         {authUser.username ? "@" + authUser.username : "not set yet"}
                                     </p>
                                     <button className="btn btn-sm btn-ghost btn-circle shrink-0" onClick={() => openEdit("id")} aria-label="Edit id"><Pencil className="size-4" /></button>
+                                </div>
+                            )}
+                        </div>
+
+                        <div className="space-y-1.5">
+                            <div className="text-sm text-zinc-400 flex items-center gap-2">
+                                <KeyRound className="w-4 h-4" />
+                                Password
+                            </div>
+                            {editing === "pass" ? (
+                                <div className="space-y-2">
+                                    <input
+                                        className="input input-sm input-bordered w-full"
+                                        type="password"
+                                        placeholder="Current password"
+                                        value={passForm.current}
+                                        onChange={(e) => setPassForm({ ...passForm, current: e.target.value })}
+                                    />
+                                    <input
+                                        className="input input-sm input-bordered w-full"
+                                        type="password"
+                                        placeholder="New password (min 6)"
+                                        value={passForm.next}
+                                        onChange={(e) => setPassForm({ ...passForm, next: e.target.value })}
+                                    />
+                                    <input
+                                        className="input input-sm input-bordered w-full"
+                                        type="password"
+                                        placeholder="Repeat new password"
+                                        value={passForm.confirm}
+                                        onChange={(e) => setPassForm({ ...passForm, confirm: e.target.value })}
+                                    />
+                                    {passMsg && (
+                                        <p className={passMsg.kind === "ok" ? "text-sm text-success" : "text-sm text-error"}>{passMsg.text}</p>
+                                    )}
+                                    <div className="flex gap-2">
+                                        <button className="btn btn-sm btn-primary" disabled={passBusy} onClick={changePassword}>
+                                            {passBusy ? <span className="loading loading-spinner loading-xs" /> : <Check className="size-4" />}
+                                            Save password
+                                        </button>
+                                        <button className="btn btn-sm btn-ghost" onClick={closeEdit}><X className="size-4" /></button>
+                                    </div>
+                                </div>
+                            ) : (
+                                <div className="flex items-center justify-between gap-2">
+                                    <p className="px-4 py-2.5 bg-base-200 rounded-lg border flex-1 min-w-0 truncate">••••••••</p>
+                                    <button className="btn btn-sm btn-ghost btn-circle shrink-0" onClick={() => setEditing("pass")} aria-label="Change password"><Pencil className="size-4" /></button>
                                 </div>
                             )}
                         </div>

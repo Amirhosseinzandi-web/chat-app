@@ -2,6 +2,9 @@ import _ from "lodash";
 import userModel from "../../models/userModel.js";
 import bcrypt from "bcrypt"
 import { io, getReciverSocketId } from "../../lib/socket.js"
+import crypto from "crypto";
+import { sendMail } from "../../lib/mailer.js";
+import passwordResetModel from "../../models/passwordResetModel.js";
 
 export const signUp = async (req, res) => {
     try {
@@ -190,3 +193,117 @@ export const checkAuth = (req, res) => {
         return res.status(500).json({ message: "server-error" });
     }
 }
+
+
+// ---------- password management ----------
+
+// POST /api/auth/change-password  (logged-in user)
+export const changePassword = async (req, res) => {
+    try {
+        const { currentPassword, newPassword } = req.body;
+        if (!currentPassword || !newPassword) {
+            return res.status(400).json({ message: "both fields are required" });
+        }
+        if (String(newPassword).length < 6) {
+            return res.status(400).json({ message: "new password must be at least 6 characters" });
+        }
+        const user = await userModel.findById(req.user._id).select("+password");
+        if (!user) {
+            return res.status(404).json({ message: "user not found" });
+        }
+        const ok = await bcrypt.compare(String(currentPassword), user.password);
+        if (!ok) {
+            return res.status(401).json({ message: "current password is wrong" });
+        }
+        user.password = String(newPassword); // pre-save hook hashes it
+        user.tokens = []; // log out every other device
+        await user.save();
+
+        // fresh token for THIS device so the user stays logged in
+        await user.generateAuthToken(res);
+
+        // best-effort email notice, never block the response on it
+        sendMail({
+            to: user.email,
+            subject: "Your Chat App password was changed",
+            text: "Your password was just changed. If this was not you, contact support immediately.",
+        }).catch(() => {});
+
+        return res.status(200).json({ message: "password changed" });
+    } catch (err) {
+        console.log("error in changePassword, error is ==> " + err.message);
+        return res.status(500).json({ message: "server-error" });
+    }
+};
+
+// POST /api/auth/forgot-password  (public) - emails a 6-digit code
+export const forgotPassword = async (req, res) => {
+    try {
+        const { email } = req.body;
+        if (!email) {
+            return res.status(400).json({ message: "email is required" });
+        }
+        const user = await userModel.findOne({ email: String(email).toLowerCase().trim() });
+        // always answer the same way: never reveal whether the account exists
+        if (!user) {
+            return res.status(200).json({ message: "if that account exists, a code was sent" });
+        }
+        const code = String(crypto.randomInt(0, 1000000)).padStart(6, "0");
+        const codeHash = await bcrypt.hash(code, 10);
+        await passwordResetModel.deleteMany({ email: user.email }); // one active code per email
+        await passwordResetModel.create({ email: user.email, codeHash });
+
+        const sent = await sendMail({
+            to: user.email,
+            subject: "Your Chat App password reset code",
+            text: "Your reset code is: " + code + " (valid for 10 minutes)",
+            html: "<p>Your reset code is:</p><h2 style=\"letter-spacing:6px\">" + code + "</h2><p>Valid for 10 minutes. If you did not request this, ignore this email.</p>",
+        });
+        if (!sent) {
+            return res.status(500).json({ message: "could not send email right now, try later" });
+        }
+        return res.status(200).json({ message: "if that account exists, a code was sent" });
+    } catch (err) {
+        console.log("error in forgotPassword, error is ==> " + err.message);
+        return res.status(500).json({ message: "server-error" });
+    }
+};
+
+// POST /api/auth/reset-password  (public) - verify code, set new password
+export const resetPassword = async (req, res) => {
+    try {
+        const { email, code, newPassword } = req.body;
+        if (!email || !code || !newPassword) {
+            return res.status(400).json({ message: "email, code and newPassword are required" });
+        }
+        if (String(newPassword).length < 6) {
+            return res.status(400).json({ message: "new password must be at least 6 characters" });
+        }
+        const record = await passwordResetModel.findOne({ email: String(email).toLowerCase().trim() }).sort({ createdAt: -1 });
+        if (!record) {
+            return res.status(400).json({ message: "no active reset code, request a new one" });
+        }
+        if (record.attempts >= 5) {
+            await passwordResetModel.deleteMany({ email: record.email });
+            return res.status(429).json({ message: "too many attempts, request a new code" });
+        }
+        const ok = await bcrypt.compare(String(code), record.codeHash);
+        if (!ok) {
+            record.attempts += 1;
+            await record.save();
+            return res.status(400).json({ message: "wrong code" });
+        }
+        const user = await userModel.findOne({ email: record.email });
+        if (!user) {
+            return res.status(404).json({ message: "user not found" });
+        }
+        user.password = String(newPassword);
+        user.tokens = [];
+        await user.save();
+        await passwordResetModel.deleteMany({ email: record.email });
+        return res.status(200).json({ message: "password reset, you can log in now" });
+    } catch (err) {
+        console.log("error in resetPassword, error is ==> " + err.message);
+        return res.status(500).json({ message: "server-error" });
+    }
+};
