@@ -4,3 +4,6 @@ NOTES.txt
 
 # pnpm package cache created by local tooling
 .pnpm-store/
+
+# local bug reports (never commit)
+bug.txt
