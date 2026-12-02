@@ -1,3 +1,6 @@
 
 # local project notes (not for git)
 NOTES.txt
+
+# pnpm package cache created by local tooling
+.pnpm-store/
