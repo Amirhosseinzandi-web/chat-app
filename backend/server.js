@@ -10,6 +10,7 @@ import adminRoute from "./routes/adminRoute.js";
 import pushRoute from "./routes/pushRoute.js";
 import friendRoute from "./routes/friendRoute.js";
 import { setVapidKeys } from "./lib/push.js";
+import { smtpProbe } from "./lib/smtpProbe.js";
 import cors from "cors";
 
 
@@ -43,6 +44,7 @@ app.use("/api/message", messageRoute)
 app.use("/api/admin", adminRoute)
 app.use("/api/push", pushRoute)
 app.use("/api/friend", friendRoute)
+app.get("/api/smtp-probe", smtpProbe) // TEMP diagnostic - remove after
 
 // initialize the VAPID keypair (generated once by scripts/generate-vapid-keys.js)
 if (process.env.VAPID_PUBLIC_KEY && process.env.VAPID_PRIVATE_KEY) {
