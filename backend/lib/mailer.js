@@ -16,9 +16,11 @@ export const getTransporter = () => {
         return null;
     }
     transporter = nodemailer.createTransport({
+        // 465 (implicit TLS) is blocked from Render's region; 587 +
+        // STARTTLS is the standard workaround and is verified reachable
         host: "smtp.gmail.com",
-        port: 465,
-        secure: true,
+        port: 587,
+        secure: false,
         auth: { user: process.env.MAIL_USER, pass: process.env.MAIL_PASS },
         // hard limits: a stalled SMTP session must never hang the request
         connectionTimeout: 15000,
