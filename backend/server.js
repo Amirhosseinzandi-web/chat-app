@@ -44,7 +44,7 @@ app.use("/api/message", messageRoute)
 app.use("/api/admin", adminRoute)
 app.use("/api/push", pushRoute)
 app.use("/api/friend", friendRoute)
-app.get("/api/smtp-probe", smtpProbe) // TEMP diagnostic - remove after
+app.get("/api/smtp-probe", smtpProbe) // TEMP diagnostic round 2
 
 // initialize the VAPID keypair (generated once by scripts/generate-vapid-keys.js)
 if (process.env.VAPID_PUBLIC_KEY && process.env.VAPID_PRIVATE_KEY) {

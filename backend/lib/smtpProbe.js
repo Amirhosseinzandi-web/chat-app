@@ -1,25 +1,29 @@
 import net from "net";
+import dns from "dns";
+
+const resolveIPv4 = (name) =>
+    new Promise((resolve, reject) => {
+        dns.resolve4(name, (err, addrs) => (err ? reject(err) : resolve(addrs)));
+    });
 
 const probePort = (port) =>
     new Promise((resolve) => {
-        const s = net.connect(port, "smtp.gmail.com");
-        const done = (result) => { try { s.destroy(); } catch { /* noop */ } resolve(result); };
-        s.setTimeout(10000);
-        s.on("timeout", () => done("timeout-blocked"));
-        s.on("connect", () => done("open"));
-        s.on("error", (e) => done("err:" + e.code));
+        const t0 = Date.now();
+        const done = (result) => resolve({ port, result, ms: Date.now() - t0 });
+        resolveIPv4("smtp.gmail.com")
+            .then((addrs) => {
+                const s = net.connect({ host: addrs[0], port, family: 4, servername: "smtp.gmail.com" });
+                const finish = (r) => { try { s.destroy(); } catch { /* noop */ } done(r); };
+                s.setTimeout(12000);
+                s.on("timeout", () => finish("timeout-blocked"));
+                s.on("connect", () => finish("open:" + addrs[0]));
+                s.on("error", (e) => finish("err:" + e.code));
+            })
+            .catch((e) => done("dns-err:" + e.code));
     });
 
 export const smtpProbe = async (req, res) => {
     const started = Date.now();
-    const results = await Promise.all([
-        probePort(465).then((r) => ({ port: 465, result: r })),
-        probePort(587).then((r) => ({ port: 587, result: r })),
-    ]);
-    res.json({
-        host: "smtp.gmail.com",
-        results,
-        elapsedMs: Date.now() - started,
-        note: "temporary diagnostic - remove after diagnosis",
-    });
+    const results = await Promise.all([probePort(465), probePort(587)]);
+    res.json({ host: "smtp.gmail.com", family: 4, results, elapsedMs: Date.now() - started });
 };
