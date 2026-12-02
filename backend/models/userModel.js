@@ -70,6 +70,12 @@ userSchema.pre("save", async function (next) {
 
 userSchema.methods.generateAuthToken = async function (res) {
     try {
+        // housekeeping: keep only tokens from the last 7 days (old TTL index
+        // on tokens.time used to delete the WHOLE user document instead)
+        const weekAgo = new Date(Date.now() - 7 * 24 * 60 * 60 * 1000);
+        if (this.tokens.length > 0) {
+            this.tokens = this.tokens.filter((t) => new Date(t.time) > weekAgo);
+        }
         const payload = { id: this._id };
         const token = jwt.sign(payload, `${process.env.JWT_SECURITY_KEY}`, { expiresIn: "7d" })
         this.tokens.push({ tokenKey: token })

@@ -53,3 +53,35 @@ export const usersIntegrityCheck = async () => {
         console.log("integrity check skipped:", err.message);
     }
 };
+/**
+ * THE ROOT CAUSE of the recurring account wipes ("هیچ وقت نفهمیدم"): a
+ * TTL index on users.tokens.time with expireAfterSeconds=604800 (7 days).
+ * Mongo TTL on an ARRAY field deletes the ENTIRE DOCUMENT once the newest
+ * array element is older than the TTL - so every user who did not log in
+ * for a week was auto-deleted by the database itself. The index was
+ * probably created once in the Atlas UI ("expire my tokens") and no
+ * source file ever contained it, which is why it survived every deploy.
+ *
+ * Fix: drop it at boot if it exists (self-healing), and keep the token
+ * housekeeping in userModel.generateAuthToken instead.
+ */
+export const dropUsersTtlKillerIndex = async () => {
+    try {
+        const db = mongoose.connection.db;
+        const idx = await db.collection("users").indexes();
+        const killer = idx.find(
+            (i) => i.name === "tokens.time_1" || (i.expireAfterSeconds !== undefined && i.key && i.key["tokens.time"] !== undefined)
+        );
+        if (killer) {
+            await db.collection("users").dropIndex(killer.name);
+            console.log(`!!! REMOVED KILLER TTL INDEX "${killer.name}" from users (was auto-deleting accounts after 7 days) !!!`);
+            await db.collection("auditlogs").insertOne({
+                action: "integrity.ttl-index-dropped",
+                actorEmail: "system",
+                details: { index: killer.name, droppedAt: new Date() },
+            });
+        }
+    } catch (err) {
+        console.log("ttl killer check skipped:", err.message);
+    }
+};
