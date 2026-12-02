@@ -41,7 +41,7 @@ const LoginComponent = () => {
     const requestCode = async () => {
         setForgotBusy(true); setForgotMsg(null);
         try {
-            await axiosInstance.post("/api/auth/forgot-password", { email: forgotEmail.trim().toLowerCase() });
+            await axiosInstance.post("/api/auth/forgot-password", { email: forgotEmail.trim().toLowerCase() }, { timeout: 60000 });
             setForgotStep("verify");
             setForgotMsg("If that account exists, a 6-digit code was sent. Check the inbox (and spam).");
         } catch (err: unknown) {
@@ -60,7 +60,7 @@ const LoginComponent = () => {
                 email: forgotEmail.trim().toLowerCase(),
                 code: forgotCode.trim(),
                 newPassword: forgotNew,
-            });
+            }, { timeout: 60000 });
             setForgotMsg("Password reset! You can sign in with the new password.");
             setForgotStep(null);
             setForgotCode(""); setForgotNew("");

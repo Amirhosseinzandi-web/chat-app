@@ -253,15 +253,16 @@ export const forgotPassword = async (req, res) => {
         await passwordResetModel.deleteMany({ email: user.email }); // one active code per email
         await passwordResetModel.create({ email: user.email, codeHash });
 
-        const sent = await sendMail({
+        // fire-and-forget: never block the response on SMTP (Render free
+        // tier cold starts add ~30s on top - the button would spin forever)
+        sendMail({
             to: user.email,
             subject: "Your Chat App password reset code",
             text: "Your reset code is: " + code + " (valid for 10 minutes)",
             html: "<p>Your reset code is:</p><h2 style=\"letter-spacing:6px\">" + code + "</h2><p>Valid for 10 minutes. If you did not request this, ignore this email.</p>",
-        });
-        if (!sent) {
-            return res.status(500).json({ message: "could not send email right now, try later" });
-        }
+        }).then((sent) => {
+            if (!sent) console.log("[mail] forgot-password email failed for " + user.email);
+        }).catch(() => {});
         return res.status(200).json({ message: "if that account exists, a code was sent" });
     } catch (err) {
         console.log("error in forgotPassword, error is ==> " + err.message);

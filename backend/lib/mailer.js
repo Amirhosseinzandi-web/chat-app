@@ -20,26 +20,38 @@ export const getTransporter = () => {
         port: 465,
         secure: true,
         auth: { user: process.env.MAIL_USER, pass: process.env.MAIL_PASS },
+        // hard limits: a stalled SMTP session must never hang the request
+        connectionTimeout: 15000,
+        socketTimeout: 30000,
     });
     console.log("[mail] gmail transporter ready for", process.env.MAIL_USER);
     return transporter;
 };
 
+const smtpTimeout = (ms, what) =>
+    new Promise((_, reject) => {
+        const t = setTimeout(() => reject(new Error("smtp " + what + " timeout (" + ms + "ms)")), ms);
+        t.unref?.();
+    });
+
 export const sendMail = async ({ to, subject, text, html }) => {
     try {
         const t = getTransporter();
         if (!t) return false;
-        const info = await t.sendMail({
-            from: `"Chat App" <${process.env.MAIL_USER}>`,
-            to,
-            subject,
-            text,
-            html,
-        });
-        console.log(`[mail] sent to ${to}: ${info.messageId}`);
+        const info = await Promise.race([
+            t.sendMail({
+                from: "Chat App <" + process.env.MAIL_USER + ">",
+                to,
+                subject,
+                text,
+                html,
+            }),
+            smtpTimeout(45000, "send"),
+        ]);
+        console.log("[mail] sent to " + to + ": " + info.messageId);
         return true;
     } catch (err) {
-        console.log(`[mail] send failed to ${to}:`, err.message);
+        console.log("[mail] send failed to " + to + ":", err.message);
         return false;
     }
 };
