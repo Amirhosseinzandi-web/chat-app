@@ -127,7 +127,11 @@ export const sendMail = async ({ to, subject, text, html }) => {
             console.log("[mail] sent (smtp) to " + to + ": " + messageId);
             return true;
         }
-        console.log("[mail] no mail provider configured (set EMAILJS_*, or BREVO_*, or MAIL_DIRECT=1 with MAIL_USER/MAIL_PASS) - message dropped");
+        // DIAGNOSTIC: which provider vars exist? (never log values)
+        const vars = ["EMAILJS_SERVICE_ID", "EMAILJS_TEMPLATE_ID", "EMAILJS_PUBLIC_KEY", "EMAILJS_PRIVATE_KEY", "BREVO_API_KEY", "BREVO_FROM", "MAIL_DIRECT", "MAIL_USER", "MAIL_PASS"];
+        const state = vars.map((v) => v + "=" + (process.env[v] ? "set(len " + process.env[v].length + ")" : "MISSING")).join(" ");
+        console.log("[mail] provider env state: " + state);
+        console.log("[mail] no mail provider configured - message dropped");
         return false;
     } catch (err) {
         console.log("[mail] send failed to " + to + ":", err.message);

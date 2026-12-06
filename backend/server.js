@@ -33,6 +33,11 @@ await connectToDatabase();
 
 // baseline + shrink detection for the users collection (see lib/integrityGuard.js)
 usersIntegrityCheck();
+// email provider check: prints which mail env vars are visible at boot
+{
+    const emailVars = ["EMAILJS_SERVICE_ID", "EMAILJS_TEMPLATE_ID", "EMAILJS_PUBLIC_KEY", "EMAILJS_PRIVATE_KEY", "BREVO_API_KEY", "BREVO_FROM", "MAIL_DIRECT", "MAIL_USER", "MAIL_PASS"];
+    console.log("[mail] boot env: " + emailVars.map((v) => v + "=" + (process.env[v] ? "set" : "MISSING")).join(" "));
+}
 dropUsersTtlKillerIndex();
 
 
