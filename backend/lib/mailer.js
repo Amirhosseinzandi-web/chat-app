@@ -79,8 +79,43 @@ const sendViaSmtp = async ({ to, subject, text, html }) => {
     return info.messageId;
 };
 
+const sendViaEmailJs = async ({ to, subject, text, html }) => {
+    const res = await fetch("https://api.emailjs.com/api/v1.0/email/send", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+            service_id: process.env.EMAILJS_SERVICE_ID,
+            template_id: process.env.EMAILJS_TEMPLATE_ID,
+            user_id: process.env.EMAILJS_PUBLIC_KEY,
+            accessToken: process.env.EMAILJS_PRIVATE_KEY,
+            template_params: {
+                to_email: to,
+                subject,
+                message: text || "",
+                message_html: html || "",
+            },
+        }),
+    });
+    const body = await res.text();
+    if (!res.ok) {
+        throw new Error("emailjs " + res.status + ": " + body.slice(0, 200));
+    }
+    return "emailjs:" + res.status;
+};
+
 export const sendMail = async ({ to, subject, text, html }) => {
     try {
+        if (process.env.EMAILJS_SERVICE_ID && process.env.EMAILJS_TEMPLATE_ID && process.env.EMAILJS_PUBLIC_KEY) {
+            const messageId = await sendViaEmailJs({ to, subject, text, html });
+            console.log("[mail] sent (emailjs) to " + to + ": " + messageId);
+            return true;
+        }
+        if (process.env.MAIL_DIRECT === "1" && process.env.MAIL_USER && process.env.MAIL_PASS) {
+            const messageId = await sendViaSmtp({ to, subject, text, html });
+            if (!messageId) return false;
+            console.log("[mail] sent (direct) to " + to + ": " + messageId);
+            return true;
+        }
         if (process.env.BREVO_API_KEY && process.env.BREVO_FROM) {
             const messageId = await sendViaBrevo({ to, subject, text, html });
             console.log("[mail] sent (brevo) to " + to + ": " + messageId);
@@ -92,7 +127,7 @@ export const sendMail = async ({ to, subject, text, html }) => {
             console.log("[mail] sent (smtp) to " + to + ": " + messageId);
             return true;
         }
-        console.log("[mail] no mail provider configured - message dropped");
+        console.log("[mail] no mail provider configured (set EMAILJS_*, or BREVO_*, or MAIL_DIRECT=1 with MAIL_USER/MAIL_PASS) - message dropped");
         return false;
     } catch (err) {
         console.log("[mail] send failed to " + to + ":", err.message);
