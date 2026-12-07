@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import { myThemes } from "@/constant/themes";
 import { useThemeStore } from "@/store/useThemeStore";
+import { useAuthStore } from "@/store/useAuthStore";
 import { usePushStore } from "@/store/usePushStore";
 import {
     pushSupported,
@@ -46,6 +47,31 @@ const SettingsComponent = () => {
     const [install, setInstall] = useState<{ available: boolean; installed: boolean }>({
         available: false, installed: false,
     });
+
+    // --- last seen privacy ---
+    const [lastSeenVis, setLastSeenVis] = useState<"everyone" | "contacts" | "nobody">("contacts");
+    const [lastSeenBusy, setLastSeenBusy] = useState(false);
+    const [lastSeenMsg, setLastSeenMsg] = useState<{ kind: "ok" | "err"; text: string } | null>(null);
+
+    useEffect(() => {
+        const v = useAuthStore.getState().authUser?.lastSeenVisibility;
+        if (v === "everyone" || v === "contacts" || v === "nobody") setLastSeenVis(v);
+    }, []);
+
+    const saveLastSeenVisibility = async (value: string) => {
+        setLastSeenBusy(true); setLastSeenMsg(null);
+        try {
+            await axiosInstance.put("/api/auth/last-seen-visibility", { visibility: value });
+            setLastSeenVis(value as "everyone" | "contacts" | "nobody");
+            setLastSeenMsg({ kind: "ok", text: "Saved" });
+            toast.success("Last seen privacy updated");
+        } catch {
+            setLastSeenMsg({ kind: "err", text: "Could not save" });
+            toast.error("Could not update last seen privacy");
+        } finally {
+            setLastSeenBusy(false);
+        }
+    };
 
     const refreshPushState = async () => {
         const supported = pushSupported();
@@ -128,6 +154,36 @@ const SettingsComponent = () => {
     return (
         <div className="h-screen container mx-auto px-4 pt-20 max-w-5xl">
             <div className="space-y-6">
+
+                {/* ================= Privacy: Last seen ================= */}
+                <div className="flex flex-col gap-1">
+                    <h2 className="text-lg font-semibold">Privacy</h2>
+                    <p className="text-sm text-base-content/70">
+                        Control who can see when you were last online.
+                    </p>
+                </div>
+
+                <div className="rounded-xl border border-base-300 bg-base-100 p-4 space-y-3 shadow-sm">
+                    <div className="flex items-center justify-between gap-4">
+                        <div>
+                            <p className="text-sm font-medium">Last seen</p>
+                            <p className="text-xs text-base-content/60">Who can see your last-seen status</p>
+                        </div>
+                        <select
+                            className="select select-sm select-bordered w-40"
+                            value={lastSeenVis}
+                            disabled={lastSeenBusy}
+                            onChange={(e) => saveLastSeenVisibility(e.target.value)}
+                        >
+                            <option value="everyone">Everyone</option>
+                            <option value="contacts">My contacts</option>
+                            <option value="nobody">Nobody</option>
+                        </select>
+                    </div>
+                    {lastSeenMsg && (
+                        <p className={lastSeenMsg.kind === "ok" ? "text-xs text-success" : "text-xs text-error"}>{lastSeenMsg.text}</p>
+                    )}
+                </div>
 
                 {/* ================= Notifications ================= */}
                 <div className="flex flex-col gap-1">

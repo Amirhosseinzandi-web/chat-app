@@ -2,6 +2,7 @@ import { Server } from "socket.io";
 import http from "http";
 import express from "express";
 import jwt from "jsonwebtoken";
+import userModel from "../models/userModel.js";
 
 
 
@@ -74,6 +75,15 @@ io.on("connection", (socket) => {
         // only remove the mapping if it still points to this socket (handles multi-tab/multi-device)
         if (userSocketMap[userId] === socket.id) {
             delete userSocketMap[userId]
+            // stamp lastSeen so "last seen X" works (throttled: only if >60s
+            // since the previous stamp, to avoid a write per tab-close)
+            userModel.findById(userId).select("lastSeen").then((u) => {
+                if (!u) return;
+                const since = u.lastSeen ? Date.now() - new Date(u.lastSeen).getTime() : Infinity;
+                if (since > 60000) {
+                    return userModel.findByIdAndUpdate(userId, { lastSeen: new Date() }).catch(() => {});
+                }
+            }).catch(() => {});
         }
         io.emit("getOnlineUsers", Object.keys(userSocketMap))
     })

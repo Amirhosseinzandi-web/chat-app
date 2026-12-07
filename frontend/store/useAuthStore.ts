@@ -17,6 +17,9 @@ type User = {
     // push preferences (backend defaults: notifications on, no muted chats)
     notificationsEnabled?: boolean;
     mutedChats?: Record<string, boolean>;
+    // Telegram-style last seen privacy
+    lastSeen?: string | null;
+    lastSeenVisibility?: "everyone" | "contacts" | "nobody";
 };
 
 
@@ -33,13 +36,13 @@ type AuthStoreType = {
 
     checkAuth: () => Promise<void>
 
-    signUp: (data: {}) => Promise<void>
+    signUp: (data: Record<string, unknown>) => Promise<void>
 
     logOut: () => Promise<void>
 
-    login: (data: {}) => Promise<void>
+    login: (data: Record<string, unknown>) => Promise<void>
 
-    updateProfile: (data: {}) => Promise<void>
+    updateProfile: (data: Record<string, unknown>) => Promise<void>
 
     connectSocket: () => void
 
@@ -109,7 +112,7 @@ export const useAuthStore = create<AuthStoreType>((set, get) => ({
             setAuthToken(null);
             toast.success("logout successfully");
 
-        } catch (err) {
+        } catch {
             toast.error("logout failed");
         }
     },
@@ -126,7 +129,7 @@ export const useAuthStore = create<AuthStoreType>((set, get) => ({
             toast.success("login successfully");
             get().connectSocket()
 
-        } catch (err) {
+        } catch {
             toast.error("login failed");
         }
         finally {

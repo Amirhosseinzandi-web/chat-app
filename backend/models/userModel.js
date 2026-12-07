@@ -47,6 +47,18 @@ const userSchema = new mongoose.Schema(
             of: Boolean,
             default: {}
         },
+        // last time the user was connected (Telegram-style "last seen")
+        lastSeen: {
+            type: Date,
+            default: null
+        },
+        // privacy: who can see "last seen" - telegram-like granularity
+        // "everyone" | "contacts" | "nobody"
+        lastSeenVisibility: {
+            type: String,
+            enum: ["everyone", "contacts", "nobody"],
+            default: "contacts"
+        },
         tokens: [
             { tokenKey: String, time: { type: Date, default: Date.now } }
         ]

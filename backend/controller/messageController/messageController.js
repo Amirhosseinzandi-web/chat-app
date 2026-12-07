@@ -50,7 +50,7 @@ export const getUsersForSidebar = async (req, res) => {
 
         const filteredUsers = await userModel
             .find({ _id: { $in: connectedIds } })
-            .select("_id fullName username email profilePic createdAt");
+            .select("_id fullName username email profilePic createdAt lastSeen lastSeenVisibility");
 
         // unread badge per conversation, Telegram-style: messages THEY sent that
         // I have not opened yet. One aggregate, no N+1.
@@ -73,10 +73,15 @@ export const getUsersForSidebar = async (req, res) => {
         const unreadCounts = {};
         for (const row of unreadRows) unreadCounts[String(row._id)] = row.count;
 
-        res.status(200).json(filteredUsers.map((u) => ({
-            ...u.toObject(),
-            unreadCount: unreadCounts[String(u._id)] || 0,
-        })));
+        res.status(200).json(filteredUsers.map((u) => {
+            const obj = u.toObject();
+            // privacy gate for last seen (Telegram-style)
+            if (obj.lastSeenVisibility === "nobody") {
+                obj.lastSeen = null;
+            }
+            delete obj.lastSeenVisibility; // not needed by the client
+            return { ...obj, unreadCount: unreadCounts[String(u._id)] || 0 };
+        }));
     } catch (error) {
         console.log(`error in getUsersForSidebar controller, error is ==> ${error}`);
         return res.status(500).json({ message: "server-error" });

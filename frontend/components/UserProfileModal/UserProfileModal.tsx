@@ -1,6 +1,7 @@
 "use client";
 
 import { useAuthStore } from "@/store/useAuthStore";
+import { lastSeenText } from "@/lib/lastSeen";
 import { useChatStore, type UsersType } from "@/store/useChatStore";
 import { Bookmark, Mail, Trash2, X } from "lucide-react";
 import { useState } from "react";
@@ -69,7 +70,7 @@ const UserProfileModal = ({ user, isSaved, isOnline, onClose }: Props) => {
                             <div className="text-sm text-base-content/60">@{user.username}</div>
                         )}
                                 <div className="text-sm text-base-content/60 mt-0.5">
-                                    {isSaved ? "Your personal cloud" : isOnline ? "Online" : "Offline"}
+                                    {isSaved ? "Your personal cloud" : (lastSeenText(user.lastSeen, isOnline) || "offline")}
                                 </div>
                                 {user.email && (
                                     <div className="flex items-center justify-center gap-1.5 text-sm text-base-content/60 mt-2">

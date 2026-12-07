@@ -1,6 +1,7 @@
 "use client";
 
 import { useAuthStore } from "@/store/useAuthStore";
+import { lastSeenText } from "@/lib/lastSeen";
 import { useChatStore, type UsersType } from "@/store/useChatStore";
 import { Bookmark, UserPlus, Users } from "lucide-react";
 import FindFriend from "@/components/Friend/FindFriend";
@@ -138,7 +139,7 @@ const { getUsers, users, selectedUser, setSelectedUser, isUsersLoading, unreadCo
                         <div className="text-left min-w-0">
                             <div className="font-medium truncate">{user.fullName}</div>
                             <div className="text-sm text-zinc-400">
-                                {onlineUsers.includes(user._id) ? "Online" : "Offline"}
+                                {lastSeenText(user.lastSeen, onlineUsers.includes(user._id)) || "offline"}
                         </div>
 
                         {/* Telegram-style unread counter */}

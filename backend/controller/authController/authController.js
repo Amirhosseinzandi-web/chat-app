@@ -33,6 +33,8 @@ export const signUp = async (req, res) => {
                 profilePic: user.profilePic,
                 role: user.role,
                 createdAt: user.createdAt,
+                lastSeen: user.lastSeen ?? null,
+                lastSeenVisibility: user.lastSeenVisibility,
             });
 
         } else {
@@ -69,6 +71,8 @@ export const login = async (req, res) => {
             profilePic: currentUser.profilePic,
             role: currentUser.role,
             createdAt: currentUser.createdAt,
+            lastSeen: currentUser.lastSeen ?? null,
+            lastSeenVisibility: currentUser.lastSeenVisibility,
         });
     }
     catch (err) {
@@ -308,6 +312,26 @@ export const resetPassword = async (req, res) => {
         return res.status(200).json({ message: "password reset, you can log in now" });
     } catch (err) {
         console.log("error in resetPassword, error is ==> " + err.message);
+        return res.status(500).json({ message: "server-error" });
+    }
+};
+
+
+// PUT /api/auth/last-seen-visibility  { visibility: "everyone"|"contacts"|"nobody" }
+export const updateLastSeenVisibility = async (req, res) => {
+    try {
+        const { visibility } = req.body;
+        if (!["everyone", "contacts", "nobody"].includes(visibility)) {
+            return res.status(400).json({ message: "visibility must be everyone, contacts, or nobody" });
+        }
+        const updated = await userModel.findByIdAndUpdate(
+            req.user._id,
+            { lastSeenVisibility: visibility },
+            { new: true, select: "lastSeenVisibility" }
+        );
+        res.status(200).json({ lastSeenVisibility: updated.lastSeenVisibility });
+    } catch (err) {
+        console.log("error in updateLastSeenVisibility, error is ==> " + err.message);
         return res.status(500).json({ message: "server-error" });
     }
 };

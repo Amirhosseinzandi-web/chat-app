@@ -14,6 +14,8 @@ export type UsersType = {
     createdAt?: string
     // Telegram-style unread badge for this conversation (messages I have not opened)
     unreadCount?: number
+    // Telegram-style last seen (null when hidden by privacy)
+    lastSeen?: string | null
 }
 
 export type MessagesType = {

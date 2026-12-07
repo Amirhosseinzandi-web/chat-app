@@ -1,6 +1,7 @@
 "use client";
 
 import { useAuthStore } from "@/store/useAuthStore";
+import { lastSeenText } from "@/lib/lastSeen";
 import { useChatStore } from "@/store/useChatStore";
 import { ArrowLeft, Bookmark, Bell, BellOff, X } from "lucide-react";
 import { usePushStore } from "@/store/usePushStore";
@@ -58,7 +59,7 @@ const ChatHeader = ({ onOpenProfile }: Props) => {
                     <div className="min-w-0">
                         <h3 className="font-medium truncate">{isSaved ? "Saved Messages" : selectedUser?.fullName}</h3>
                         <p className={"text-sm " + statusClass}>
-                            {isSaved ? "Your personal cloud" : isOnline ? "Online" : "Offline"}
+                            {isSaved ? "Your personal cloud" : (lastSeenText(selectedUser?.lastSeen, isOnline) || "offline")}
                         </p>
                     </div>
                 </div>
