@@ -7,6 +7,7 @@ import { axiosInstance } from "@/lib/axios";
 import { ArrowLeft, Send, Users } from "lucide-react";
 import toast from "react-hot-toast";
 import { formatMessageTime } from "@/lib/utils";
+import GroupInfoPanel from "./GroupInfoPanel";
 import { Fragment } from "react";
 import { computeSeparators, dayLabel, dayKey } from "@/lib/dateSeparators";
 
@@ -25,6 +26,7 @@ const GroupChatPanel = ({ group, onBack }: { group: GroupType; onBack: () => voi
     const [messages, setMessages] = useState<GroupMessage[]>([]);
     const [text, setText] = useState("");
     const [sending, setSending] = useState(false);
+    const [showInfo, setShowInfo] = useState(false);
     const textRef = useRef<HTMLTextAreaElement | null>(null);
 
     // Telegram-style auto-resize, identical to the private-chat composer
@@ -64,18 +66,23 @@ const GroupChatPanel = ({ group, onBack }: { group: GroupType; onBack: () => voi
     };
 
     return (
-        <div className="flex flex-col h-full">
+        <div className="flex h-full">
+        <div className="flex flex-col h-full flex-1 min-w-0">
             <div className="flex items-center gap-3 p-3 border-b border-base-300">
                 <button className="btn btn-ghost btn-sm btn-circle lg:hidden" onClick={onBack} aria-label="Back">
                     <ArrowLeft className="size-5" />
                 </button>
-                <div className="size-10 rounded-full bg-primary/20 flex items-center justify-center shrink-0">
+                <button
+                    className="size-10 rounded-full bg-primary/20 flex items-center justify-center shrink-0 cursor-pointer hover:opacity-80 transition-opacity"
+                    onClick={() => setShowInfo(true)}
+                    aria-label="Group info"
+                >
                     <Users className="size-5 text-primary" />
-                </div>
-                <div className="min-w-0">
+                </button>
+                <button className="min-w-0 text-left" onClick={() => setShowInfo(true)}>
                     <p className="font-semibold truncate">{group.name}</p>
                     <p className="text-xs text-base-content/60">{group.memberCount} members</p>
-                </div>
+                </button>
             </div>
 
             <div className="flex-1 overflow-y-auto p-4 space-y-2">
@@ -147,6 +154,14 @@ const GroupChatPanel = ({ group, onBack }: { group: GroupType; onBack: () => voi
                     </button>
                 </form>
             </div>
+        </div>
+
+        {showInfo && (
+            <GroupInfoPanel
+                groupId={group._id}
+                onBack={() => setShowInfo(false)}
+            />
+        )}
         </div>
     );
 };

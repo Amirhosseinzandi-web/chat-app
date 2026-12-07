@@ -23,7 +23,6 @@ const HomeComponent = () => {
     // open kept BOTH selected and the group panel kept winning -> the private
     // chat appeared not to load until a refresh. Reacting to BOTH ids makes
     // navigation work in every direction without a refresh.
-    const { setSelectedUser } = useChatStore();
     useEffect(() => {
         if (selectedGroup && selectedUser) selectGroup(null);
         // eslint-disable-next-line react-hooks/exhaustive-deps
