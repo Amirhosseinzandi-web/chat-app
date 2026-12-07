@@ -4,7 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import { type GroupType } from "@/store/useGroupStore";
 import { useAuthStore } from "@/store/useAuthStore";
 import { axiosInstance } from "@/lib/axios";
-import { ArrowLeft, Send, Users } from "lucide-react";
+import { ArrowLeft, Image as ImageIcon, Loader2, Send, Users } from "lucide-react";
 import toast from "react-hot-toast";
 import { formatMessageTime } from "@/lib/utils";
 import GroupInfoPanel from "./GroupInfoPanel";
@@ -28,6 +28,9 @@ const GroupChatPanel = ({ group, onBack }: { group: GroupType; onBack: () => voi
     const [sending, setSending] = useState(false);
     const [showInfo, setShowInfo] = useState(false);
     const textRef = useRef<HTMLTextAreaElement | null>(null);
+    const fileInputRef = useRef<HTMLInputElement | null>(null);
+    const [imagePreview, setImagePreview] = useState<string | null>(null);
+    const [imgBusy, setImgBusy] = useState(false);
 
     // Telegram-style auto-resize, identical to the private-chat composer
     useEffect(() => {
@@ -50,14 +53,70 @@ const GroupChatPanel = ({ group, onBack }: { group: GroupType; onBack: () => voi
         bottomRef.current?.scrollIntoView({ behavior: "smooth" });
     }, [messages]);
 
+    // same downscale pipeline as the private-chat composer (canvas -> small JPEG)
+    const toSmallDataUrl = (file: File): Promise<string> =>
+        new Promise((resolve, reject) => {
+            const url = URL.createObjectURL(file);
+            const img = new Image();
+            const fail = (msg: string) => { URL.revokeObjectURL(url); reject(new Error(msg)); };
+            img.onload = () => {
+                try {
+                    const max = 500;
+                    const scale = Math.min(1, max / Math.max(img.naturalWidth, img.naturalHeight));
+                    const w = Math.max(1, Math.round(img.naturalWidth * scale));
+                    const h = Math.max(1, Math.round(img.naturalHeight * scale));
+                    const canvas = document.createElement("canvas");
+                    canvas.width = w;
+                    canvas.height = h;
+                    const ctx = canvas.getContext("2d");
+                    if (!ctx) { fail("canvas unavailable"); return; }
+                    ctx.drawImage(img, 0, 0, w, h);
+                    const dataUrl = canvas.toDataURL("image/jpeg", 0.85);
+                    URL.revokeObjectURL(url);
+                    if (!dataUrl || dataUrl.length < 100) { fail("empty canvas"); return; }
+                    resolve(dataUrl);
+                } catch { fail("canvas failed"); }
+            };
+            img.onerror = () => fail("decode failed");
+            img.src = url;
+        });
+
+    const handleImageUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
+        const input = e.target;
+        const file = input.files?.[0];
+        if (!file?.type.startsWith("image/")) {
+            input.value = "";
+            toast.error("Please select an image file.");
+            return;
+        }
+        setTimeout(() => { input.value = ""; }, 0);
+        setImgBusy(true);
+        try {
+            setImagePreview(await toSmallDataUrl(file));
+        } catch {
+            toast.error("This image format is not supported by your browser.");
+        } finally {
+            setImgBusy(false);
+        }
+    };
+
+    const removeImage = () => {
+        setImagePreview(null);
+        if (fileInputRef.current) fileInputRef.current.value = "";
+    };
+
     const send = async () => {
         const t = text.trim();
-        if (!t || sending) return;
+        if ((!t && !imagePreview) || sending) return;
         setSending(true);
         try {
-            const res = await axiosInstance.post("/api/group/" + group._id + "/send", { text: t });
+            const body: Record<string, string> = {};
+            if (t) body.text = t;
+            if (imagePreview) body.imageUrl = imagePreview;
+            const res = await axiosInstance.post("/api/group/" + group._id + "/send", body);
             setMessages((prev) => [...prev, res.data]);
             setText("");
+            setImagePreview(null);
         } catch {
             toast.error("message failed to send");
         } finally {
@@ -117,6 +176,27 @@ const GroupChatPanel = ({ group, onBack }: { group: GroupType; onBack: () => voi
             </div>
 
             <div className="p-3 sm:p-4 w-full border-t border-base-300 bg-base-100">
+                {imagePreview && (
+                    <div className="mb-3 flex items-center gap-3">
+                        <div className="relative">
+                            <img
+                                src={imagePreview}
+                                alt="Selected image preview"
+                                className="w-20 h-20 object-cover rounded-xl border border-base-300"
+                            />
+                            <button
+                                onClick={removeImage}
+                                className="absolute -top-2 -right-2 w-6 h-6 rounded-full bg-zinc-700 text-white
+                                    flex items-center justify-center shadow"
+                                type="button"
+                                aria-label="Remove image"
+                            >
+                                ✕
+                            </button>
+                        </div>
+                        <span className="text-sm text-base-content/50">Ready to send</span>
+                    </div>
+                )}
                 <form
                     onSubmit={(e) => { e.preventDefault(); send(); }}
                     className="flex items-end gap-2"
@@ -139,10 +219,31 @@ const GroupChatPanel = ({ group, onBack }: { group: GroupType; onBack: () => voi
                             }}
                             ref={textRef}
                         />
+
+                        <input
+                            type="file"
+                            accept="image/*"
+                            className="hidden"
+                            ref={fileInputRef}
+                            onChange={handleImageUpload}
+                        />
+
+                        <button
+                            type="button"
+                            aria-label="Attach an image"
+                            disabled={imgBusy}
+                            className="p-2.5 rounded-full text-zinc-400 hover:text-primary hover:bg-primary/10
+                                transition-colors shrink-0 disabled:opacity-50"
+                            onClick={() => fileInputRef.current?.click()}
+                        >
+                            {imgBusy
+                                ? <Loader2 size={22} className="animate-spin text-primary" />
+                                : <ImageIcon size={22} />}
+                        </button>
                     </div>
                     <button
                         type="submit"
-                        disabled={sending || !text.trim()}
+                        disabled={sending || (!text.trim() && !imagePreview)}
                         aria-label="Send message"
                         className="size-12 shrink-0 rounded-full flex items-center justify-center
                             text-primary-content shadow-md

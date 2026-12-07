@@ -67,7 +67,7 @@ const GroupInfoPanel = ({ groupId, onBack }: { groupId: string; onBack: () => vo
     };
 
     return (
-        <div className="flex flex-col h-full w-full lg:w-80 border-l border-base-300 bg-base-100">
+        <div className="fixed inset-0 z-40 flex flex-col h-full w-full bg-base-100 lg:static lg:inset-auto lg:z-auto lg:w-80 lg:border-l border-base-300">
             <div className="flex items-center gap-2 p-3 border-b border-base-300">
                 <button className="btn btn-ghost btn-sm btn-circle" onClick={onBack} aria-label="Close group info">
                     <ArrowLeft className="size-5" />
