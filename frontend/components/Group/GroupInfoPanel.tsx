@@ -7,7 +7,6 @@ import { useAuthStore } from "@/store/useAuthStore";
 import { ArrowLeft, Camera, Crown, Loader2, LogOut, Pencil, Shield, Trash2, UserPlus, UserMinus, X, Check } from "lucide-react";
 import toast from "react-hot-toast";
 import PhotoViewer from "@/components/shared/PhotoViewer";
-import DownloadButton from "@/components/shared/DownloadButton";
 
 const GroupInfoPanel = ({ groupId, onBack }: { groupId: string; onBack: () => void }) => {
     const { authUser } = useAuthStore();
@@ -217,22 +216,12 @@ const GroupInfoPanel = ({ groupId, onBack }: { groupId: string; onBack: () => vo
                     <div className="space-y-1">
                         {groupInfo.members.map((m) => (
                             <div key={m._id} className="flex items-center gap-3 p-2 rounded-lg hover:bg-base-200 transition-colors">
-                                <div className="relative shrink-0">
-                                    <button
-                                        className="size-9 rounded-full overflow-hidden cursor-pointer hover:opacity-80"
-                                        onClick={() => m.profilePic && setViewPic(m.profilePic)}
-                                    >
-                                        <img src={m.profilePic || "/avatar.png"} alt={m.fullName} className="size-9 rounded-full object-cover" />
-                                    </button>
-                                    {m.profilePic && (
-                                        <DownloadButton
-                                            src={m.profilePic}
-                                            filename={m.fullName.replace(/\s+/g, "-").toLowerCase()}
-                                            className="absolute -bottom-1 -right-1 scale-90"
-                                            label="Download photo"
-                                        />
-                                    )}
-                                </div>
+                                <button
+                                    className="size-9 rounded-full overflow-hidden shrink-0 cursor-pointer hover:opacity-80"
+                                    onClick={() => m.profilePic && setViewPic(m.profilePic)}
+                                >
+                                    <img src={m.profilePic || "/avatar.png"} alt={m.fullName} className="size-9 rounded-full object-cover" />
+                                </button>
                                 <div className="flex-1 min-w-0">
                                     <p className="text-sm font-medium truncate flex items-center gap-1">
                                         {m.fullName}

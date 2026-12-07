@@ -7,7 +7,6 @@ import { ArrowLeft, Bookmark, Bell, BellOff, X } from "lucide-react";
 import { usePushStore } from "@/store/usePushStore";
 import { useState } from "react";
 import PhotoViewer from "../shared/PhotoViewer";
-import DownloadButton from "../shared/DownloadButton";
 
 
 type Props = {
@@ -62,18 +61,6 @@ const ChatHeader = ({ onOpenProfile }: Props) => {
                             )}
                         </div>
                     </button>
-
-                    {/* download lives OUTSIDE the avatar button: clicking it must
-                        never also open the viewer/profile (button-in-button issue) */}
-                    {(isSaved ? authUser?.profilePic : selectedUser?.profilePic) && (
-                        <div className="relative -ml-11 shrink-0 self-center">
-                            <DownloadButton
-                                src={(isSaved ? authUser?.profilePic : selectedUser?.profilePic) || ""}
-                                filename={(selectedUser?.fullName || "photo").replace(/\s+/g, "-").toLowerCase()}
-                                label="Download photo"
-                            />
-                        </div>
-                    )}
 
                     {/* User info */}
                     <div className="min-w-0">
