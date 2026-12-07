@@ -227,7 +227,7 @@ const GroupInfoPanel = ({ groupId, onBack }: { groupId: string; onBack: () => vo
                                     {m.profilePic && (
                                         <DownloadButton
                                             src={m.profilePic}
-                                            filename={m.fullName.replace(/s+/g, "-").toLowerCase()}
+                                            filename={m.fullName.replace(/\s+/g, "-").toLowerCase()}
                                             className="absolute -bottom-1 -right-1 scale-90"
                                             label="Download photo"
                                         />

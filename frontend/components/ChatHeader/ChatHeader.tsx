@@ -55,14 +55,6 @@ const ChatHeader = ({ onOpenProfile }: Props) => {
                                 src={isSaved ? authUser?.profilePic || "/avatar.png" : selectedUser?.profilePic || "/avatar.png"}
                                 alt={selectedUser?.fullName}
                             />
-                            {(isSaved ? authUser?.profilePic : selectedUser?.profilePic) && (
-                                <DownloadButton
-                                    src={(isSaved ? authUser?.profilePic : selectedUser?.profilePic) || ""}
-                                    filename={(selectedUser?.fullName || "photo").replace(/s+/g, "-").toLowerCase()}
-                                    className="absolute -bottom-1 -right-1 scale-90"
-                                    label="Download photo"
-                                />
-                            )}
                             {isSaved && (
                                 <span className="absolute -bottom-0.5 -right-0.5 bg-primary text-primary-content rounded-full p-1 border-2 border-base-100">
                                     <Bookmark className="size-3" />
@@ -70,6 +62,18 @@ const ChatHeader = ({ onOpenProfile }: Props) => {
                             )}
                         </div>
                     </button>
+
+                    {/* download lives OUTSIDE the avatar button: clicking it must
+                        never also open the viewer/profile (button-in-button issue) */}
+                    {(isSaved ? authUser?.profilePic : selectedUser?.profilePic) && (
+                        <div className="relative -ml-11 shrink-0 self-center">
+                            <DownloadButton
+                                src={(isSaved ? authUser?.profilePic : selectedUser?.profilePic) || ""}
+                                filename={(selectedUser?.fullName || "photo").replace(/\s+/g, "-").toLowerCase()}
+                                label="Download photo"
+                            />
+                        </div>
+                    )}
 
                     {/* User info */}
                     <div className="min-w-0">

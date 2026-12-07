@@ -64,7 +64,7 @@ const UserProfileModal = ({ user, isSaved, isOnline, onClose }: Props) => {
                                 {user.profilePic && (
                                     <DownloadButton
                                         src={user.profilePic}
-                                        filename={user.fullName.replace(/s+/g, "-").toLowerCase()}
+                                        filename={user.fullName.replace(/\s+/g, "-").toLowerCase()}
                                         className="absolute bottom-0 right-0"
                                         label="Download profile photo"
                                     />
