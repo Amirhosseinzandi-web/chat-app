@@ -141,8 +141,8 @@ const ChatContainerComponent = () => {
                 </div>
             )}
 
-            <div className="flex-1 overflow-y-auto px-3 py-4 sm:px-6 bg-base-200/40">
-                <div className="flex flex-col gap-3 max-w-3xl mx-auto">
+            <div className="flex-1 overflow-y-auto px-2 py-2 sm:px-3 bg-base-200/40">
+                <div className="flex flex-col gap-1.5 max-w-3xl mx-auto">
                     {(messages ?? []).map((item, idx) => (
                         <Fragment key={item._id}>
                             {computeSeparators(messages ?? [])[idx] && (

@@ -62,13 +62,18 @@ const ChatHeader = ({ onOpenProfile }: Props) => {
                         </div>
                     </button>
 
-                    {/* User info */}
-                    <div className="min-w-0">
+                    {/* User info - clicking the NAME opens the profile
+                        (Telegram behavior); the avatar opens the photo */}
+                    <button
+                        type="button"
+                        className="min-w-0 text-left cursor-pointer hover:opacity-80 transition-opacity"
+                        onClick={() => { if (!isSaved && selectedUser) onOpenProfile(); }}
+                    >
                         <h3 className="font-medium truncate">{isSaved ? "Saved Messages" : selectedUser?.fullName}</h3>
                         <p className={"text-sm " + statusClass}>
                             {isSaved ? "Your personal cloud" : (lastSeenText(selectedUser?.lastSeen, isOnline) || "offline")}
                         </p>
-                    </div>
+                    </button>
                 </div>
 
                 <div className="flex items-center gap-1">

@@ -70,3 +70,6 @@ aside button:hover { transform: translateX(2px); }
 
 /* toast entrance is handled by react-hot-toast; give it a soft pop */
 #hot-toast, [data-sonner-toast] { animation: modalIn 0.2s cubic-bezier(0.2, 0.9, 0.3, 1.15) both; }
+
+/* tighter chat bubbles (Telegram-like compactness) */
+.chat-bubble { padding: 0.4rem 0.75rem; font-size: 0.9rem; line-height: 1.35; }

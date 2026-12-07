@@ -79,7 +79,7 @@ const PhotoViewer = ({ src, alt, onClose }: Props) => {
                 src={src}
                 alt={alt || "photo"}
                 className={
-                    "max-h-full max-w-full object-contain modal-pop select-none " +
+                    "max-h-full max-w-full object-contain select-none " +
                     (zoomed ? "cursor-grab active:cursor-grabbing" : "cursor-zoom-in")
                 }
                 style={imgStyle}
