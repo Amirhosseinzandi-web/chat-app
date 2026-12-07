@@ -8,11 +8,18 @@ import mongoose from "mongoose";
 const groupSchema = new mongoose.Schema(
     {
         name: { type: String, required: true, trim: true, minlength: 1, maxlength: 60 },
+        description: { type: String, default: "", trim: true, maxlength: 500 },
         avatar: { type: String, default: "" },
+        // admins alongside the owner (createdBy). Role checks always happen
+        // server-side; the client only renders what the API says.
+        admins: {
+            type: [{ type: mongoose.Schema.Types.ObjectId, ref: "userModel" }],
+            default: [],
+        },
         members: {
             type: [{ type: mongoose.Schema.Types.ObjectId, ref: "userModel" }],
             default: [],
-            validate: [(arr) => arr.length >= 2, "a group needs at least 2 members"],
+            validate: [(arr) => arr.length >= 1, "a group needs at least 1 member"],
         },
         createdBy: { type: mongoose.Schema.Types.ObjectId, ref: "userModel", required: true },
     },

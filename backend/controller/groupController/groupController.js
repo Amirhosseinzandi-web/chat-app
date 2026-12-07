@@ -4,6 +4,30 @@ import userModel from "../../models/userModel.js";
 import { io, getReciverSocketId, getUserSocketMap } from "../../lib/socket.js";
 import { getConnectedUserIds } from "../../lib/connections.js";
 import mongoose from "mongoose";
+// role of a user in a group: "owner" | "admin" | "member" | null
+const roleOf = (group, userId) => {
+    if (group.createdBy.equals(userId)) return "owner";
+    if (group.admins.some((a) => a.equals(userId))) return "admin";
+    if (group.members.some((m) => m.equals(userId))) return "member";
+    return null;
+};
+
+// can this actor perform this action on this group?
+// owner: everything. admin: everything EXCEPT deleting the group or
+// transferring/removing the owner (hard rule: never let an admin touch the
+// owner or outrank them).
+const canManage = (group, actorId, action) => {
+    const role = roleOf(group, actorId);
+    if (role === "owner") return true;
+    if (role !== "admin") return false;
+    if (action === "delete-group") return false; // owner only
+    if (action === "remove-member") return true;
+    if (action === "add-members") return true;
+    if (action === "edit-info") return true;
+    if (action === "manage-admins") return false; // owner only
+    return false;
+};
+
 
 // POST /api/group  { name, memberIds: [] }
 export const createGroup = async (req, res) => {
@@ -152,6 +176,275 @@ export const sendGroupMessage = async (req, res) => {
         }
     } catch (err) {
         console.log("error in sendGroupMessage, error is ==> " + err.message);
+        return res.status(500).json({ message: "server-error" });
+    }
+};
+
+// GET /api/group/:id/info  -> full group info + members with roles + my role
+export const getGroupInfo = async (req, res) => {
+    try {
+        const { id } = req.params;
+        const me = req.user._id;
+        if (!mongoose.Types.ObjectId.isValid(id)) {
+            return res.status(400).json({ message: "invalid group id" });
+        }
+        const group = await groupModel.findById(id)
+            .populate("members", "_id fullName username profilePic lastSeen")
+            .populate("admins", "_id fullName username profilePic");
+        if (!group) return res.status(404).json({ message: "group not found" });
+        const myRole = roleOf(group, me);
+        if (!myRole) return res.status(403).json({ message: "not a member of this group" });
+
+        const owner = await userModel.findById(group.createdBy).select("_id fullName username profilePic");
+        res.status(200).json({
+            _id: group._id,
+            name: group.name,
+            description: group.description,
+            avatar: group.avatar,
+            createdAt: group.createdAt,
+            memberCount: group.members.length,
+            myRole,
+            owner,
+            members: group.members.map((m) => ({
+                _id: m._id,
+                fullName: m.fullName,
+                username: m.username ?? null,
+                profilePic: m.profilePic,
+                lastSeen: m.lastSeen ?? null,
+                role: m._id.equals(group.createdBy) ? "owner"
+                    : group.admins.some((a) => a._id.equals(m._id)) ? "admin"
+                    : "member",
+            })),
+        });
+    } catch (err) {
+        console.log("error in getGroupInfo, error is ==> " + err.message);
+        return res.status(500).json({ message: "server-error" });
+    }
+};
+
+// PUT /api/group/:id  { name?, description?, avatar? }  (owner/admin only)
+export const updateGroup = async (req, res) => {
+    try {
+        const { id } = req.params;
+        const me = req.user._id;
+        if (!mongoose.Types.ObjectId.isValid(id)) {
+            return res.status(400).json({ message: "invalid group id" });
+        }
+        const group = await groupModel.findById(id);
+        if (!group) return res.status(404).json({ message: "group not found" });
+        if (!canManage(group, me, "edit-info")) {
+            return res.status(403).json({ message: "only admins can edit group info" });
+        }
+        const { name, description, avatar } = req.body;
+        if (name !== undefined) {
+            const n = String(name).trim();
+            if (n.length < 1 || n.length > 60) {
+                return res.status(400).json({ message: "name must be 1-60 characters" });
+            }
+            group.name = n;
+        }
+        if (description !== undefined) {
+            const d = String(description).trim();
+            if (d.length > 500) {
+                return res.status(400).json({ message: "description too long (max 500)" });
+            }
+            group.description = d;
+        }
+        if (avatar !== undefined) {
+            group.avatar = String(avatar);
+        }
+        await group.save();
+        res.status(200).json({ _id: group._id, name: group.name, description: group.description, avatar: group.avatar });
+
+        // real-time: tell every member the group info changed
+        const socketMap = getUserSocketMap();
+        for (const memberId of group.members) {
+            if (String(memberId) === String(me)) continue;
+            const sid = socketMap[String(memberId)];
+            if (sid) {
+                io.to(sid).emit("groupUpdated", { groupId: String(group._id), name: group.name, description: group.description, avatar: group.avatar });
+            }
+        }
+    } catch (err) {
+        console.log("error in updateGroup, error is ==> " + err.message);
+        return res.status(500).json({ message: "server-error" });
+    }
+};
+
+// POST /api/group/:id/members  { memberIds: [] }  (owner/admin only)
+export const addMembers = async (req, res) => {
+    try {
+        const { id } = req.params;
+        const { memberIds } = req.body;
+        const me = req.user._id;
+        if (!mongoose.Types.ObjectId.isValid(id)) {
+            return res.status(400).json({ message: "invalid group id" });
+        }
+        if (!Array.isArray(memberIds) || memberIds.length === 0) {
+            return res.status(400).json({ message: "memberIds must be a non-empty array" });
+        }
+        const group = await groupModel.findById(id);
+        if (!group) return res.status(404).json({ message: "group not found" });
+        if (!canManage(group, me, "add-members")) {
+            return res.status(403).json({ message: "only admins can add members" });
+        }
+        // privacy rule: new members must be connected to the ADDER
+        const myConnections = await getConnectedUserIds(me);
+        const valid = memberIds.map(String).filter((mid) =>
+            mongoose.Types.ObjectId.isValid(mid) &&
+            myConnections.includes(mid) &&
+            !group.members.some((m) => m.equals(mid))
+        );
+        if (valid.length === 0) {
+            return res.status(400).json({ message: "no valid new members (they must be your contacts)" });
+        }
+        group.members.push(...valid);
+        await group.save();
+        res.status(200).json({ added: valid, memberCount: group.members.length });
+
+        // real-time: members list changed
+        const socketMap = getUserSocketMap();
+        for (const memberId of group.members) {
+            const sid = socketMap[String(memberId)];
+            if (sid) io.to(sid).emit("groupMembersChanged", { groupId: String(group._id), memberCount: group.members.length });
+        }
+    } catch (err) {
+        console.log("error in addMembers, error is ==> " + err.message);
+        return res.status(500).json({ message: "server-error" });
+    }
+};
+
+// DELETE /api/group/:id/members/:userId  (owner/admin; admin CANNOT remove owner)
+export const removeMember = async (req, res) => {
+    try {
+        const { id, userId } = req.params;
+        const me = req.user._id;
+        if (!mongoose.Types.ObjectId.isValid(id) || !mongoose.Types.ObjectId.isValid(userId)) {
+            return res.status(400).json({ message: "invalid id" });
+        }
+        const group = await groupModel.findById(id);
+        if (!group) return res.status(404).json({ message: "group not found" });
+        // HARD RULE: the owner can never be removed, by anyone
+        if (group.createdBy.equals(userId)) {
+            return res.status(403).json({ message: "the group owner cannot be removed" });
+        }
+        if (!canManage(group, me, "remove-member")) {
+            return res.status(403).json({ message: "only admins can remove members" });
+        }
+        if (!group.members.some((m) => m.equals(userId))) {
+            return res.status(404).json({ message: "user is not a member of this group" });
+        }
+        group.members = group.members.filter((m) => !m.equals(userId));
+        group.admins = group.admins.filter((a) => !a.equals(userId));
+        await group.save();
+        res.status(200).json({ removed: userId, memberCount: group.members.length });
+
+        // real-time: the removed user loses access immediately
+        const socketMap = getUserSocketMap();
+        const removedSid = socketMap[String(userId)];
+        if (removedSid) {
+            io.to(removedSid).emit("groupMemberRemoved", { groupId: String(group._id) });
+        }
+        for (const memberId of group.members) {
+            const sid = socketMap[String(memberId)];
+            if (sid) io.to(sid).emit("groupMembersChanged", { groupId: String(group._id), memberCount: group.members.length });
+        }
+    } catch (err) {
+        console.log("error in removeMember, error is ==> " + err.message, err.errors || "");
+        return res.status(500).json({ message: "server-error" });
+    }
+};
+
+// POST /api/group/:id/admins  { userId, makeAdmin: true|false }  (owner only)
+export const setAdmin = async (req, res) => {
+    try {
+        const { id } = req.params;
+        const { userId, makeAdmin } = req.body;
+        const me = req.user._id;
+        if (!mongoose.Types.ObjectId.isValid(id) || !mongoose.Types.ObjectId.isValid(userId)) {
+            return res.status(400).json({ message: "invalid id" });
+        }
+        const group = await groupModel.findById(id);
+        if (!group) return res.status(404).json({ message: "group not found" });
+        if (!group.createdBy.equals(me)) {
+            return res.status(403).json({ message: "only the owner can manage admins" });
+        }
+        if (group.createdBy.equals(userId)) {
+            return res.status(400).json({ message: "the owner is always an admin" });
+        }
+        if (!group.members.some((m) => m.equals(userId))) {
+            return res.status(400).json({ message: "user is not a member of this group" });
+        }
+        if (makeAdmin) {
+            if (!group.admins.some((a) => a.equals(userId))) group.admins.push(userId);
+        } else {
+            group.admins = group.admins.filter((a) => !a.equals(userId));
+        }
+        await group.save();
+        res.status(200).json({ userId, makeAdmin: !!makeAdmin, admins: group.admins.map(String) });
+    } catch (err) {
+        console.log("error in setAdmin, error is ==> " + err.message);
+        return res.status(500).json({ message: "server-error" });
+    }
+};
+
+// POST /api/group/:id/leave  (any member; owner must delete or transfer first)
+export const leaveGroup = async (req, res) => {
+    try {
+        const { id } = req.params;
+        const me = req.user._id;
+        if (!mongoose.Types.ObjectId.isValid(id)) {
+            return res.status(400).json({ message: "invalid group id" });
+        }
+        const group = await groupModel.findById(id);
+        if (!group) return res.status(404).json({ message: "group not found" });
+        if (!group.members.some((m) => m.equals(me))) {
+            return res.status(404).json({ message: "not a member of this group" });
+        }
+        if (group.createdBy.equals(me)) {
+            return res.status(400).json({ message: "the owner cannot leave; delete the group or transfer ownership first" });
+        }
+        group.members = group.members.filter((m) => !m.equals(me));
+        group.admins = group.admins.filter((a) => !a.equals(me));
+        await group.save();
+        res.status(200).json({ message: "left the group" });
+
+        const socketMap = getUserSocketMap();
+        for (const memberId of group.members) {
+            const sid = socketMap[String(memberId)];
+            if (sid) io.to(sid).emit("groupMembersChanged", { groupId: String(group._id), memberCount: group.members.length });
+        }
+    } catch (err) {
+        console.log("error in leaveGroup, error is ==> " + err.message);
+        return res.status(500).json({ message: "server-error" });
+    }
+};
+
+// DELETE /api/group/:id  (owner only)
+export const deleteGroup = async (req, res) => {
+    try {
+        const { id } = req.params;
+        const me = req.user._id;
+        if (!mongoose.Types.ObjectId.isValid(id)) {
+            return res.status(400).json({ message: "invalid group id" });
+        }
+        const group = await groupModel.findById(id);
+        if (!group) return res.status(404).json({ message: "group not found" });
+        if (!group.createdBy.equals(me)) {
+            return res.status(403).json({ message: "only the owner can delete the group" });
+        }
+        await messageModel.deleteMany({ receiverId: id, isGroup: true });
+        await groupModel.findByIdAndDelete(id);
+        res.status(200).json({ message: "group deleted" });
+
+        // real-time: everyone loses the group
+        const socketMap = getUserSocketMap();
+        for (const memberId of group.members) {
+            const sid = socketMap[String(memberId)];
+            if (sid) io.to(sid).emit("groupDeleted", { groupId: String(id) });
+        }
+    } catch (err) {
+        console.log("error in deleteGroup, error is ==> " + err.message);
         return res.status(500).json({ message: "server-error" });
     }
 };
