@@ -1,6 +1,7 @@
 "use client"
 import { useAuthStore } from "@/store/useAuthStore";
 import { useChatStore } from "@/store/useChatStore";
+import { useGroupStore } from "@/store/useGroupStore";
 import { LogOut, MessageSquare, Settings, Shield, User } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -14,11 +15,15 @@ import NotificationBell from "@/components/Friend/NotificationBell";
 const Navbar = () => {
     const { authUser, logOut } = useAuthStore();
     const { setSelectedUser } = useChatStore();
+    const { selectGroup } = useGroupStore();
     const router = useRouter();
 
-    // clicking the logo always returns to a fresh home view (closes any open chat)
+    // clicking the logo always returns to a fresh home view: it must close
+    // BOTH an open private chat AND an open group. It used to clear only
+    // selectedUser, so while a group was open nothing changed on screen.
     const goHome = () => {
         setSelectedUser(null);
+        selectGroup(null);
         router.push("/");
     };
 
