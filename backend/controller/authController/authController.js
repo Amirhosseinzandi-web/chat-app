@@ -32,6 +32,7 @@ export const signUp = async (req, res) => {
                 username: user.username ?? null,
                 profilePic: user.profilePic,
                 role: user.role,
+                createdAt: user.createdAt,
             });
 
         } else {
@@ -67,6 +68,7 @@ export const login = async (req, res) => {
             username: currentUser.username ?? null,
             profilePic: currentUser.profilePic,
             role: currentUser.role,
+            createdAt: currentUser.createdAt,
         });
     }
     catch (err) {

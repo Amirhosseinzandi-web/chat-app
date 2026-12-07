@@ -46,9 +46,11 @@ const LoginComponent = () => {
             await axiosInstance.post("/api/auth/forgot-password", { email: forgotEmail.trim().toLowerCase() }, { timeout: 60000 });
             setForgotStep("verify");
             setForgotMsg("If that account exists, a 6-digit code was sent. Check the inbox (and spam).");
+            toast.success("Reset code sent! Check your inbox.");
         } catch (err: unknown) {
             const axiosErr = err as { response?: { data?: { message?: string } } };
             setForgotMsg(axiosErr.response?.data?.message || "Something went wrong");
+            toast.error(axiosErr.response?.data?.message || "Something went wrong");
         } finally {
             setForgotBusy(false);
         }
@@ -70,6 +72,7 @@ const LoginComponent = () => {
         } catch (err: unknown) {
             const axiosErr = err as { response?: { data?: { message?: string } } };
             setForgotMsg(axiosErr.response?.data?.message || "Something went wrong");
+            toast.error(axiosErr.response?.data?.message || "Something went wrong");
         } finally {
             setForgotBusy(false);
         }
