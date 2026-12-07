@@ -69,7 +69,7 @@ const GroupChatPanel = ({ group, onBack }: { group: GroupType; onBack: () => voi
         <div className="flex h-full">
         <div className="flex flex-col h-full flex-1 min-w-0">
             <div className="flex items-center gap-3 p-3 border-b border-base-300">
-                <button className="btn btn-ghost btn-sm btn-circle lg:hidden" onClick={onBack} aria-label="Back">
+                <button className="btn btn-ghost btn-sm btn-circle" onClick={onBack} aria-label="Back to chats">
                     <ArrowLeft className="size-5" />
                 </button>
                 <button
