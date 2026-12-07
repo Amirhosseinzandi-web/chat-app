@@ -106,26 +106,36 @@ const { getUsers, users, selectedUser, setSelectedUser, isUsersLoading, unreadCo
                 {groups.length > 0 && (
                     <div className="pb-1">
                         <p className="px-4 pt-2 pb-1 text-[11px] font-semibold uppercase tracking-wide text-base-content/50 truncate">Groups</p>
-                        {groups.map((g) => (
+                        {groups.map((g) => {
+                            const isSel = selectedGroup?._id === g._id;
+                            return (
                             <button
                                 key={g._id}
                                 onClick={() => { selectGroup(g); useChatStore.getState().setSelectedUser(null); }}
                                 className={
-                                    "w-full p-3 flex items-center gap-3 hover:bg-base-300 transition-colors " +
-                                    (selectedGroup?._id === g._id ? "bg-base-300" : "")
+                                    "relative w-full p-3 flex items-center gap-3 hover:bg-base-300 transition-colors " +
+                                    (isSel ? "bg-base-300" : "")
                                 }
                             >
-                                <div className="size-12 rounded-full bg-primary/20 flex items-center justify-center shrink-0 overflow-hidden">
+                                {/* selected accent bar (groups only) */}
+                                {isSel && <span className="absolute left-0 top-2 bottom-2 w-1 rounded-r bg-primary" />}
+                                {/* square avatar = group (people get circles) */}
+                                <div className="size-12 rounded-2xl bg-primary/15 flex items-center justify-center shrink-0 overflow-hidden ring-1 ring-primary/20">
                                     {g.avatar ? (
-                                        <img src={g.avatar} alt={g.name} className="size-12 rounded-full object-cover" />
+                                        <img src={g.avatar} alt={g.name} className="size-12 rounded-2xl object-cover" />
                                     ) : (
                                         <Users className="size-6 text-primary" />
                                     )}
                                 </div>
                                 <div className="flex-1 min-w-0 text-left">
-                                    <p className="font-medium truncate">{g.name}</p>
+                                    <p className="font-semibold truncate flex items-center gap-1.5">
+                                        <span className="truncate">{g.name}</span>
+                                        <span className="shrink-0 text-[10px] font-medium text-primary/80 bg-primary/10 rounded px-1.5 py-0.5">
+                                            {g.memberCount}
+                                        </span>
+                                    </p>
                                     <p className="text-sm text-base-content/60 truncate">
-                                        {g.lastMessage ? (g.lastMessage.text || "📷 Image") : g.memberCount + " members"}
+                                        {g.lastMessage ? (g.lastMessage.text || "📷 Image") : "tap to open"}
                                     </p>
                                 </div>
                                 {g.unreadCount > 0 && (
@@ -134,9 +144,14 @@ const { getUsers, users, selectedUser, setSelectedUser, isUsersLoading, unreadCo
                                     </span>
                                 )}
                             </button>
-                        ))}
+                            );
+                        })}
                     </div>
                 )}
+
+                {/* Contacts section header - mirrors the "Groups" header so the
+                    two lists read as distinct sections (Telegram-style) */}
+                <p className="px-4 pt-3 pb-1 text-[11px] font-semibold uppercase tracking-wide text-base-content/50 truncate">Contacts</p>
 
                 {/* Saved Messages - always first, like Telegram */}
                 {savedEntry && (
