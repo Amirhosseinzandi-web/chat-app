@@ -29,14 +29,14 @@ const GroupInfoPanel = ({ groupId, onBack }: { groupId: string; onBack: () => vo
 
     if (infoLoading && !groupInfo) {
         return (
-            <div className="flex-1 flex items-center justify-center">
+            <div className="fixed inset-0 z-40 flex items-center justify-center bg-base-100 lg:static lg:inset-auto lg:z-auto lg:w-80 lg:border-l border-base-300">
                 <span className="loading loading-ring loading-lg"></span>
             </div>
         );
     }
     if (!groupInfo) {
         return (
-            <div className="flex-1 flex flex-col items-center justify-center gap-3 p-6 text-center">
+            <div className="fixed inset-0 z-40 flex flex-col items-center justify-center gap-3 p-6 text-center bg-base-100 lg:static lg:inset-auto lg:z-auto lg:w-80 lg:border-l border-base-300">
                 <p className="text-base-content/60">Could not load group info.</p>
                 <button className="btn btn-sm" onClick={onBack}>Back</button>
             </div>
