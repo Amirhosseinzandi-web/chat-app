@@ -3,7 +3,7 @@
 import { formatMessageTime } from "@/lib/utils";
 import { useAuthStore } from "@/store/useAuthStore";
 import type { MessagesType } from "@/store/useChatStore";
-import { Copy, Forward, ListChecks, Pencil, Reply, Trash2 } from "lucide-react";
+import { Check, CheckCheck, Copy, Forward, ListChecks, Pencil, Reply, Trash2 } from "lucide-react";
 import { useComposerStore } from "@/store/useComposerStore";
 import type { MessagesType as Msg } from "@/store/useChatStore";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
@@ -217,6 +217,15 @@ const MessageRow = ({
                         />
                     )}
                     {message.text && <p>{message.text}</p>}
+                    {isOwn && (
+                        <div className="flex items-center justify-end gap-0.5 mt-0.5 -mb-1">
+                            {message.readBy && message.readBy.length > 0 ? (
+                                <CheckCheck className="size-3.5 text-success" aria-label="Read" />
+                            ) : (
+                                <Check className="size-3.5 opacity-60" aria-label="Sent" />
+                            )}
+                        </div>
+                    )}
                 </div>
             </div>
 

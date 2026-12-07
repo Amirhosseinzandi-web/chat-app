@@ -30,6 +30,8 @@ export type MessagesType = {
     // Telegram-style forward provenance
     forwardedFrom?: string | null
     forwardedFromName?: string | null
+    // who has read this message (drives the double-tick read receipt)
+    readBy?: string[]
 }
 
 
@@ -180,6 +182,20 @@ export const useChatStore = create<ChatStoreType>((set, get) => ({
             }));
         });
 
+        // the other side opened this chat -> their messages are now read.
+        // Flip my sent bubbles to the double-tick in real time (Telegram).
+        socket.on("messagesRead", (data: { readerId: string; messageIds: string[] }) => {
+            const ids = new Set(data.messageIds || []);
+            if (ids.size === 0) return;
+            set((state) => ({
+                messages: state.messages.map((m) =>
+                    ids.has(m._id) && !m.readBy?.includes(data.readerId)
+                        ? { ...m, readBy: [...(m.readBy || []), data.readerId] }
+                        : m
+                ),
+            }));
+        });
+
         // a contact changed their name/email/avatar -> refresh every list live
         socket.on("userUpdated", (u: { _id: string; fullName?: string; email?: string; username?: string | null; profilePic?: string }) => {
             set((state) => ({
@@ -199,6 +215,7 @@ export const useChatStore = create<ChatStoreType>((set, get) => ({
         socket.off("newMessage");
         socket.off("messageEdited");
         socket.off("userUpdated");
+        socket.off("messagesRead");
     },
 
     setSelectedUser: (selectedUser) => set({ selectedUser, messages: [] }),

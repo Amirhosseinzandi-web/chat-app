@@ -136,6 +136,22 @@ export const getMessages = async (req, res) => {
             }
         }
 
+        // real-time read receipts: tell every sender whose messages I just
+        // read that they are now seen (drives the double-tick on their side)
+        const readSenders = [...new Set(unreadIds.map((id) => {
+            const m = visible.find((x) => x._id.equals(id));
+            return m ? String(m.senderId) : null;
+        }).filter(Boolean))];
+        for (const senderId of readSenders) {
+            const sid = getReciverSocketId(senderId);
+            if (sid) {
+                io.to(sid).emit("messagesRead", {
+                    readerId: String(myId),
+                    messageIds: unreadIds.map(String),
+                });
+            }
+        }
+
         res.status(200).json(visible)
 
     } catch (err) {
