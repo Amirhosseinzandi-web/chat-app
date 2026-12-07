@@ -8,6 +8,7 @@ import { ArrowLeft, Image as ImageIcon, Loader2, Send, Users } from "lucide-reac
 import toast from "react-hot-toast";
 import { formatMessageTime } from "@/lib/utils";
 import DownloadButton from "../shared/DownloadButton";
+import MessageSkeleton from "../skeletons/MessageSkeleton";
 import GroupInfoPanel from "./GroupInfoPanel";
 import { Fragment } from "react";
 import { computeSeparators, dayLabel, dayKey } from "@/lib/dateSeparators";
@@ -27,6 +28,7 @@ const GroupChatPanel = ({ group, onBack }: { group: GroupType; onBack: () => voi
     const [messages, setMessages] = useState<GroupMessage[]>([]);
     const [text, setText] = useState("");
     const [sending, setSending] = useState(false);
+    const [loading, setLoading] = useState(true);
     const [showInfo, setShowInfo] = useState(false);
     const textRef = useRef<HTMLTextAreaElement | null>(null);
     const fileInputRef = useRef<HTMLInputElement | null>(null);
@@ -45,8 +47,8 @@ const GroupChatPanel = ({ group, onBack }: { group: GroupType; onBack: () => voi
     useEffect(() => {
         let alive = true;
         axiosInstance.get("/api/group/" + group._id + "/messages")
-            .then((res) => { if (alive) setMessages(res.data.messages || []); })
-            .catch(() => toast.error("could not load group messages"));
+            .then((res) => { if (alive) { setMessages(res.data.messages || []); setLoading(false); } })
+            .catch(() => { if (alive) { setLoading(false); toast.error("could not load group messages"); } });
         return () => { alive = false; };
     }, [group._id]);
 
@@ -150,7 +152,10 @@ const GroupChatPanel = ({ group, onBack }: { group: GroupType; onBack: () => voi
                 </button>
             </div>
 
-            <div className="flex-1 overflow-y-auto p-4 space-y-2">
+            {loading ? (
+                <MessageSkeleton />
+            ) : (
+            <div className="flex-1 overflow-y-auto px-2 py-2 sm:px-3 space-y-2">
                 {messages.map((m, idx) => {
                     const own = m.senderId === authUser?._id;
                     const showDate = computeSeparators(messages)[idx];
@@ -190,6 +195,7 @@ const GroupChatPanel = ({ group, onBack }: { group: GroupType; onBack: () => voi
                 })}
                 <div ref={bottomRef} />
             </div>
+            )}
 
             <div className="p-3 sm:p-4 w-full border-t border-base-300 bg-base-100">
                 {imagePreview && (
