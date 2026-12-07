@@ -17,11 +17,17 @@ const HomeComponent = () => {
     const { selectedUser } = useChatStore();
     const { selectedGroup, selectGroup } = useGroupStore();
 
-    // opening a group closes any 1:1 chat and vice versa (one panel at a time)
+    // exactly one conversation open at a time: selecting a private chat
+    // closes any open group and vice versa. The old version only reacted to
+    // selectedGroup changes, so opening a private chat while a group was
+    // open kept BOTH selected and the group panel kept winning -> the private
+    // chat appeared not to load until a refresh. Reacting to BOTH ids makes
+    // navigation work in every direction without a refresh.
+    const { setSelectedUser } = useChatStore();
     useEffect(() => {
         if (selectedGroup && selectedUser) selectGroup(null);
         // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, [selectedGroup?._id]);
+    }, [selectedGroup?._id, selectedUser?._id]);
 
     // notification deep-link: opening the app from a push notification
     // (sw.js navigates to /?cid=<conversationId>) selects that conversation

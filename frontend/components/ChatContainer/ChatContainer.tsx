@@ -3,7 +3,7 @@
 import { useAuthStore } from "@/store/useAuthStore";
 import { useChatStore, type MessagesType, type UsersType } from "@/store/useChatStore";
 import { Forward, Trash2, X } from "lucide-react";
-import { useEffect, useRef, useState } from "react";
+import { Fragment, useEffect, useRef, useState } from "react";
 import toast from "react-hot-toast";
 import { axiosInstance } from "@/lib/axios";
 import ChatHeader from "../ChatHeader/ChatHeader";
@@ -13,6 +13,7 @@ import MessageOptionsModal from "../MessageOptionsModal/MessageOptionsModal";
 import UserProfileModal from "../UserProfileModal/UserProfileModal";
 import MessageRow from "../Message/MessageRow";
 import PhotoViewer from "../shared/PhotoViewer";
+import { computeSeparators, dayLabel, dayKey } from "@/lib/dateSeparators";
 
 const ChatContainerComponent = () => {
     const { messages, getMessages, isMessagesLoading, selectedUser, subscribeToNewMessages, unsubscribeFromNewMessages, users } = useChatStore();
@@ -142,22 +143,30 @@ const ChatContainerComponent = () => {
 
             <div className="flex-1 overflow-y-auto px-3 py-4 sm:px-6 bg-base-200/40">
                 <div className="flex flex-col gap-3 max-w-3xl mx-auto">
-                    {messages?.map((item, idx) => (
-                        <MessageRow
-                            key={item._id}
-                            message={item}
-                            selected={selectedIds.has(item._id)}
-                            selecting={selecting}
-                            otherUserPic={otherUserPic}
-                            allMessages={messages}
-                            nearBottom={idx >= messages.length - 3}
-                            onToggleSelect={toggleSelect}
-                            onOpenSenderProfile={(senderId) => setProfileId(senderId)}
-                            onDelete={(m) => setDeleteFor(m)}
-                            onForward={(m) => setForwarding(m)}
-                            onBubbleClick={onBubbleClick}
-                            onImageClick={(m) => setPhoto(m.image)}
-                        />
+                    {(messages ?? []).map((item, idx) => (
+                        <Fragment key={item._id}>
+                            {computeSeparators(messages ?? [])[idx] && (
+                                <div className="flex items-center justify-center py-1">
+                                    <span className="text-[11px] font-medium text-base-content/50 bg-base-300/70 rounded-full px-3 py-0.5">
+                                        {dayLabel(dayKey(item.createdAt))}
+                                    </span>
+                                </div>
+                            )}
+                            <MessageRow
+                                message={item}
+                                selected={selectedIds.has(item._id)}
+                                selecting={selecting}
+                                otherUserPic={otherUserPic}
+                                allMessages={messages}
+                                nearBottom={idx >= messages.length - 3}
+                                onToggleSelect={toggleSelect}
+                                onOpenSenderProfile={(senderId) => setProfileId(senderId)}
+                                onDelete={(m) => setDeleteFor(m)}
+                                onForward={(m) => setForwarding(m)}
+                                onBubbleClick={onBubbleClick}
+                                onImageClick={(m) => setPhoto(m.image)}
+                            />
+                        </Fragment>
                     ))}
                 </div>
                 <div ref={messagesEndRef} />

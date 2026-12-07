@@ -119,6 +119,15 @@ const MessageInput = () => {
         closeComposer();
     }, [selectedUser?._id]);
 
+    // Telegram-style auto-resize: the box grows with the text up to max-h-32,
+    // then scrolls internally. Runs on every text change.
+    useEffect(() => {
+        const el = textRef.current;
+        if (!el) return;
+        el.style.height = "auto";
+        el.style.height = Math.min(el.scrollHeight, 128) + "px"; // 128px = max-h-32
+    }, [text]);
+
     const handleSendMessage = async (e: React.FormEvent) => {
         e.preventDefault();
 

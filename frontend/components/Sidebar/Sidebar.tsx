@@ -101,11 +101,11 @@ const { getUsers, users, selectedUser, setSelectedUser, isUsersLoading, unreadCo
 
             <UsernameBanner />
 
-            <div className="overflow-y-auto w-full py-3">
+            <div className="overflow-y-auto overflow-x-hidden w-full py-3">
                 {/* Groups (Telegram-style) */}
                 {groups.length > 0 && (
                     <div className="pb-1">
-                        <p className="px-4 pt-2 pb-1 text-[11px] font-semibold uppercase tracking-wide text-base-content/50">Groups</p>
+                        <p className="px-4 pt-2 pb-1 text-[11px] font-semibold uppercase tracking-wide text-base-content/50 truncate">Groups</p>
                         {groups.map((g) => (
                             <button
                                 key={g._id}
@@ -125,7 +125,7 @@ const { getUsers, users, selectedUser, setSelectedUser, isUsersLoading, unreadCo
                                     </p>
                                 </div>
                                 {g.unreadCount > 0 && (
-                                    <span className="badge badge-primary badge-sm min-w-5 h-5">
+                                    <span className="badge badge-primary badge-sm min-w-5 h-5 shrink-0">
                                         {g.unreadCount > 99 ? "99+" : g.unreadCount}
                                     </span>
                                 )}
@@ -164,7 +164,7 @@ const { getUsers, users, selectedUser, setSelectedUser, isUsersLoading, unreadCo
                 {filteredUsers.map((user: UsersType) => (
                     <button
                         key={user._id}
-                        onClick={() => setSelectedUser(user)}
+                        onClick={() => { selectGroup(null); setSelectedUser(user); }}
                         className={
                             "w-full p-3 flex items-center gap-3 " +
                             "hover:bg-base-300 transition-colors " +
