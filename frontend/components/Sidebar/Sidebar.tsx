@@ -3,17 +3,27 @@
 import { useAuthStore } from "@/store/useAuthStore";
 import { lastSeenText } from "@/lib/lastSeen";
 import { useChatStore, type UsersType } from "@/store/useChatStore";
-import { Bookmark, UserPlus, Users } from "lucide-react";
+import { Bookmark, UserPlus, Users, UserRoundPlus } from "lucide-react";
 import FindFriend from "@/components/Friend/FindFriend";
 import UsernameBanner from "@/components/Friend/UsernameBanner";
 import { useEffect, useState } from "react";
 import SidebarSkeleton from "../skeletons/SidebarSkeleton";
+import { useGroupStore } from "@/store/useGroupStore";
+import CreateGroupModal from "@/components/Group/CreateGroupModal";
 
 
 const SidebarComponent = () => {
 const { getUsers, users, selectedUser, setSelectedUser, isUsersLoading, unreadCounts, fetchUnreadCounts } = useChatStore();
     const [showOnlineOnly, setShowOnlineOnly] = useState(false);
     const [showFinder, setShowFinder] = useState(false);
+    const [showCreateGroup, setShowCreateGroup] = useState(false);
+    const { groups, fetchGroups, selectedGroup, selectGroup } = useGroupStore();
+
+    useEffect(() => {
+        fetchGroups();
+        const iv = setInterval(fetchGroups, 30000);
+        return () => clearInterval(iv);
+    }, [fetchGroups]);
     const { onlineUsers, authUser } = useAuthStore();
 
     // the list includes ourselves; count only OTHER online users
@@ -49,8 +59,9 @@ const { getUsers, users, selectedUser, setSelectedUser, isUsersLoading, unreadCo
     const selectedId = selectedUser?._id;
 
 
+    // mobile: full-width list; desktop: fixed-width sidebar
     return (
-        // mobile: full-width list; desktop: fixed-width sidebar
+        <>
         <aside className="h-full w-full lg:w-72 border-r border-base-300 flex flex-col transition-all duration-200">
             <div className="border-b border-base-300 w-full p-5">
                 <div className="flex items-center gap-2">
@@ -79,11 +90,50 @@ const { getUsers, users, selectedUser, setSelectedUser, isUsersLoading, unreadCo
                     <UserPlus className="size-4" />
                     Find friend
                 </button>
+                <button
+                    onClick={() => setShowCreateGroup(true)}
+                    className="btn btn-sm btn-block gap-2 mt-2"
+                >
+                    <UserRoundPlus className="size-4" />
+                    New group
+                </button>
             </div>
 
             <UsernameBanner />
 
             <div className="overflow-y-auto w-full py-3">
+                {/* Groups (Telegram-style) */}
+                {groups.length > 0 && (
+                    <div className="pb-1">
+                        <p className="px-4 pt-2 pb-1 text-[11px] font-semibold uppercase tracking-wide text-base-content/50">Groups</p>
+                        {groups.map((g) => (
+                            <button
+                                key={g._id}
+                                onClick={() => { selectGroup(g); useChatStore.getState().setSelectedUser(null); }}
+                                className={
+                                    "w-full p-3 flex items-center gap-3 hover:bg-base-300 transition-colors " +
+                                    (selectedGroup?._id === g._id ? "bg-base-300" : "")
+                                }
+                            >
+                                <div className="size-12 rounded-full bg-primary/20 flex items-center justify-center shrink-0">
+                                    <Users className="size-6 text-primary" />
+                                </div>
+                                <div className="flex-1 min-w-0 text-left">
+                                    <p className="font-medium truncate">{g.name}</p>
+                                    <p className="text-sm text-base-content/60 truncate">
+                                        {g.lastMessage ? (g.lastMessage.text || "📷 Image") : g.memberCount + " members"}
+                                    </p>
+                                </div>
+                                {g.unreadCount > 0 && (
+                                    <span className="badge badge-primary badge-sm min-w-5 h-5">
+                                        {g.unreadCount > 99 ? "99+" : g.unreadCount}
+                                    </span>
+                                )}
+                            </button>
+                        ))}
+                    </div>
+                )}
+
                 {/* Saved Messages - always first, like Telegram */}
                 {savedEntry && (
                     <button
@@ -172,6 +222,9 @@ const { getUsers, users, selectedUser, setSelectedUser, isUsersLoading, unreadCo
                 />
             )}
         </aside>
+
+        {showCreateGroup && <CreateGroupModal onClose={() => setShowCreateGroup(false)} />}
+        </>
     );
 }
 

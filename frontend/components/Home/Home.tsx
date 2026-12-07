@@ -4,7 +4,9 @@ import { useEffect } from "react";
 import ChatContainerComponent from "@/components/ChatContainer/ChatContainer";
 import NoChatSelectedComponent from "@/components/NoChatSelected/NoChatSelected";
 import SidebarComponent from "@/components/Sidebar/Sidebar";
+import GroupChatPanel from "@/components/Group/GroupChatPanel";
 import { useChatStore } from "@/store/useChatStore";
+import { useGroupStore } from "@/store/useGroupStore";
 import { useRequireAuth } from "@/hooks/useRequireAuth";
 
 
@@ -13,6 +15,13 @@ const HomeComponent = () => {
     // auth guard: redirects to /login when there is no user (checkAuth runs in CustomLayout)
     const { authUser, isCheckingAuth } = useRequireAuth();
     const { selectedUser } = useChatStore();
+    const { selectedGroup, selectGroup } = useGroupStore();
+
+    // opening a group closes any 1:1 chat and vice versa (one panel at a time)
+    useEffect(() => {
+        if (selectedGroup && selectedUser) selectGroup(null);
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [selectedGroup?._id]);
 
     // notification deep-link: opening the app from a push notification
     // (sw.js navigates to /?cid=<conversationId>) selects that conversation
@@ -100,17 +109,23 @@ const HomeComponent = () => {
         );
     }
 
+    const hasOpenChat = !!selectedUser || !!selectedGroup;
+
     return (
         <div className="h-[100dvh] bg-base-200">
             <div className="flex items-center justify-center pt-16 px-0 sm:px-4 h-full">
                 <div className="bg-base-100 shadow-cl w-full sm:max-w-6xl sm:rounded-lg h-full sm:h-[calc(100dvh-8rem)]">
                     <div className="flex h-full sm:rounded-lg overflow-hidden">
                         {/* mobile: show list when no chat selected, chat when selected. desktop: always show sidebar */}
-                        <div className={selectedUser ? "hidden lg:flex w-full lg:w-auto" : "flex w-full lg:w-auto"}>
+                        <div className={hasOpenChat ? "hidden lg:flex w-full lg:w-auto" : "flex w-full lg:w-auto"}>
                             <SidebarComponent />
                         </div>
 
-                        {selectedUser ? (
+                        {selectedGroup ? (
+                            <div key={selectedGroup._id} className="flex-1 flex w-full lg:w-auto chat-panel-enter">
+                                <GroupChatPanel group={selectedGroup} onBack={() => selectGroup(null)} />
+                            </div>
+                        ) : selectedUser ? (
                             <div key={selectedUser._id} className="flex-1 flex w-full lg:w-auto chat-panel-enter">
                                 <ChatContainerComponent />
                             </div>
