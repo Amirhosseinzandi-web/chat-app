@@ -82,14 +82,14 @@ const GroupInfoPanel = ({ groupId, onBack }: { groupId: string; onBack: () => vo
 
     if (infoLoading && !groupInfo) {
         return (
-            <div className="fixed inset-0 z-40 flex items-center justify-center bg-base-100 lg:static lg:inset-auto lg:z-auto lg:w-80 lg:border-l border-base-300">
+            <div className="fixed inset-0 top-16 z-30 flex items-center justify-center bg-base-100 lg:static lg:inset-auto lg:z-auto lg:w-80 lg:border-l border-base-300">
                 <span className="loading loading-ring loading-lg"></span>
             </div>
         );
     }
     if (!groupInfo) {
         return (
-            <div className="fixed inset-0 z-40 flex flex-col items-center justify-center gap-3 p-6 text-center bg-base-100 lg:static lg:inset-auto lg:z-auto lg:w-80 lg:border-l border-base-300">
+            <div className="fixed inset-0 top-16 z-30 flex flex-col items-center justify-center gap-3 p-6 text-center bg-base-100 lg:static lg:inset-auto lg:z-auto lg:w-80 lg:border-l border-base-300">
                 <p className="text-base-content/60">Could not load group info.</p>
                 <button className="btn btn-sm" onClick={onBack}>Back</button>
             </div>
@@ -120,7 +120,7 @@ const GroupInfoPanel = ({ groupId, onBack }: { groupId: string; onBack: () => vo
     };
 
     return (
-        <div className="fixed inset-0 z-40 flex flex-col h-full w-full bg-base-100 lg:static lg:inset-auto lg:z-auto lg:w-80 lg:border-l border-base-300">
+        <div className="fixed inset-0 top-16 z-30 flex flex-col h-full w-full bg-base-100 lg:static lg:inset-auto lg:z-auto lg:w-80 lg:border-l border-base-300">
             <div className="flex items-center gap-2 p-3 border-b border-base-300">
                 <button className="btn btn-ghost btn-sm btn-circle" onClick={onBack} aria-label="Close group info">
                     <ArrowLeft className="size-5" />
