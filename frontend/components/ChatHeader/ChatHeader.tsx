@@ -5,6 +5,8 @@ import { lastSeenText } from "@/lib/lastSeen";
 import { useChatStore } from "@/store/useChatStore";
 import { ArrowLeft, Bookmark, Bell, BellOff, X } from "lucide-react";
 import { usePushStore } from "@/store/usePushStore";
+import { useState } from "react";
+import PhotoViewer from "../shared/PhotoViewer";
 
 
 type Props = {
@@ -17,6 +19,7 @@ const ChatHeader = ({ onOpenProfile }: Props) => {
     const { onlineUsers, authUser } = useAuthStore();
     const { mutedChats, toggleChatMute } = usePushStore();
 
+    const [viewPic, setViewPic] = useState<string | null>(null);
     const isSaved = !!selectedUser && selectedUser._id === authUser?._id;
     const isMuted = !!selectedUser && !isSaved && !!mutedChats[selectedUser._id];
     const isOnline = !!selectedUser?._id && !isSaved && onlineUsers.includes(selectedUser._id);

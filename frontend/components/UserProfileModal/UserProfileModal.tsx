@@ -4,6 +4,7 @@ import { useAuthStore } from "@/store/useAuthStore";
 import { lastSeenText } from "@/lib/lastSeen";
 import { useChatStore, type UsersType } from "@/store/useChatStore";
 import { Bookmark, Mail, Trash2, X } from "lucide-react";
+import PhotoViewer from "@/components/shared/PhotoViewer";
 import { useState } from "react";
 
 
@@ -16,6 +17,7 @@ type Props = {
 
 
 const UserProfileModal = ({ user, isSaved, isOnline, onClose }: Props) => {
+    const [viewPic, setViewPic] = useState<string | null>(null);
     const { clearConversation, selectedUser } = useChatStore();
     const { authUser } = useAuthStore();
     // clearing history only makes sense for the conversation that is actually open
@@ -33,6 +35,7 @@ const UserProfileModal = ({ user, isSaved, isOnline, onClose }: Props) => {
 
 
     return (
+        <>
         <div
             className="fixed inset-0 z-50 flex items-center justify-center p-4 overlay-fade bg-black/40 backdrop-blur-[2px]"
             onClick={onClose}
@@ -51,11 +54,11 @@ const UserProfileModal = ({ user, isSaved, isOnline, onClose }: Props) => {
                         </div>
 
                         <div className="flex flex-col items-center gap-3 my-6">
-                            <div className="relative">
+                            <div className="relative cursor-pointer" onClick={() => user.profilePic && setViewPic(user.profilePic)}>
                                 <img
                                     src={user.profilePic || "/avatar.png"}
                                     alt={user.fullName}
-                                    className="size-24 rounded-full object-cover border-2 border-base-300"
+                                    className="size-24 rounded-full object-cover border-2 border-base-300 hover:opacity-80 transition-opacity"
                                 />
                                 {isSaved && (
                                     <span className="absolute bottom-0 right-0 bg-primary text-primary-content rounded-full p-1.5 border-2 border-base-100">
@@ -134,6 +137,9 @@ const UserProfileModal = ({ user, isSaved, isOnline, onClose }: Props) => {
                 )}
             </div>
         </div>
+
+        {viewPic && <PhotoViewer src={viewPic} alt={user.fullName} onClose={() => setViewPic(null)} />}
+        </>
     );
 };
 
