@@ -6,8 +6,10 @@ import NoChatSelectedComponent from "@/components/NoChatSelected/NoChatSelected"
 import SidebarComponent from "@/components/Sidebar/Sidebar";
 import GroupChatPanel from "@/components/Group/GroupChatPanel";
 import { useChatStore } from "@/store/useChatStore";
+import { useAuthStore } from "@/store/useAuthStore";
 import { useGroupStore } from "@/store/useGroupStore";
 import { useRequireAuth } from "@/hooks/useRequireAuth";
+import toast from "react-hot-toast";
 
 
 
@@ -104,6 +106,44 @@ const HomeComponent = () => {
         };
         window.addEventListener("message", onMsg);
         return () => window.removeEventListener("message", onMsg);
+    }, [authUser]);
+
+    // real-time group events: keep lists/info fresh and close the open group
+    // when it is deleted or we are removed from it (no refresh needed)
+    useEffect(() => {
+        if (!authUser) return;
+        const socket = useAuthStore.getState().socket;
+        if (!socket) return;
+
+        const { fetchGroups, groupInfo, fetchGroupInfo, selectGroup } = useGroupStore.getState();
+
+        const onGroupUpdated = () => { fetchGroups(); if (groupInfo?._id) fetchGroupInfo(groupInfo._id); };
+        const onMembersChanged = () => { fetchGroups(); if (groupInfo?._id) fetchGroupInfo(groupInfo._id); };
+        const onMemberRemoved = (data: { groupId: string }) => {
+            fetchGroups();
+            if (useGroupStore.getState().selectedGroup?._id === data.groupId) {
+                selectGroup(null);
+                toast.error("You were removed from a group");
+            }
+        };
+        const onGroupDeleted = (data: { groupId: string }) => {
+            fetchGroups();
+            if (useGroupStore.getState().selectedGroup?._id === data.groupId) {
+                selectGroup(null);
+            }
+        };
+
+        socket.on("groupUpdated", onGroupUpdated);
+        socket.on("groupMembersChanged", onMembersChanged);
+        socket.on("groupMemberRemoved", onMemberRemoved);
+        socket.on("groupDeleted", onGroupDeleted);
+        return () => {
+            socket.off("groupUpdated", onGroupUpdated);
+            socket.off("groupMembersChanged", onMembersChanged);
+            socket.off("groupMemberRemoved", onMemberRemoved);
+            socket.off("groupDeleted", onGroupDeleted);
+        };
+        // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [authUser]);
 
     if (isCheckingAuth || !authUser) {
