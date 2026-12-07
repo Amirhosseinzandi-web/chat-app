@@ -5,6 +5,7 @@ import { lastSeenText } from "@/lib/lastSeen";
 import { useChatStore, type UsersType } from "@/store/useChatStore";
 import { Bookmark, Mail, Trash2, X } from "lucide-react";
 import PhotoViewer from "@/components/shared/PhotoViewer";
+import DownloadButton from "@/components/shared/DownloadButton";
 import { useState } from "react";
 
 
@@ -60,6 +61,14 @@ const UserProfileModal = ({ user, isSaved, isOnline, onClose }: Props) => {
                                     alt={user.fullName}
                                     className="size-24 rounded-full object-cover border-2 border-base-300 hover:opacity-80 transition-opacity"
                                 />
+                                {user.profilePic && (
+                                    <DownloadButton
+                                        src={user.profilePic}
+                                        filename={user.fullName.replace(/s+/g, "-").toLowerCase()}
+                                        className="absolute bottom-0 right-0"
+                                        label="Download profile photo"
+                                    />
+                                )}
                                 {isSaved && (
                                     <span className="absolute bottom-0 right-0 bg-primary text-primary-content rounded-full p-1.5 border-2 border-base-100">
                                         <Bookmark className="size-4" />

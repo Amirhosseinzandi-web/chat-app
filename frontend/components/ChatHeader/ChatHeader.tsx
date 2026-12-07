@@ -7,6 +7,7 @@ import { ArrowLeft, Bookmark, Bell, BellOff, X } from "lucide-react";
 import { usePushStore } from "@/store/usePushStore";
 import { useState } from "react";
 import PhotoViewer from "../shared/PhotoViewer";
+import DownloadButton from "../shared/DownloadButton";
 
 
 type Props = {
@@ -41,7 +42,11 @@ const ChatHeader = ({ onOpenProfile }: Props) => {
 
                     {/* Avatar - click opens the profile page */}
                     <button
-                        onClick={onOpenProfile}
+                        onClick={() => {
+                            const pic = isSaved ? authUser?.profilePic : selectedUser?.profilePic;
+                            if (pic) setViewPic(pic);
+                            else onOpenProfile();
+                        }}
                         className="avatar shrink-0 hover:opacity-80 transition-opacity cursor-pointer"
                         aria-label="Open profile"
                     >
@@ -50,6 +55,14 @@ const ChatHeader = ({ onOpenProfile }: Props) => {
                                 src={isSaved ? authUser?.profilePic || "/avatar.png" : selectedUser?.profilePic || "/avatar.png"}
                                 alt={selectedUser?.fullName}
                             />
+                            {(isSaved ? authUser?.profilePic : selectedUser?.profilePic) && (
+                                <DownloadButton
+                                    src={(isSaved ? authUser?.profilePic : selectedUser?.profilePic) || ""}
+                                    filename={(selectedUser?.fullName || "photo").replace(/s+/g, "-").toLowerCase()}
+                                    className="absolute -bottom-1 -right-1 scale-90"
+                                    label="Download photo"
+                                />
+                            )}
                             {isSaved && (
                                 <span className="absolute -bottom-0.5 -right-0.5 bg-primary text-primary-content rounded-full p-1 border-2 border-base-100">
                                     <Bookmark className="size-3" />
@@ -90,6 +103,8 @@ const ChatHeader = ({ onOpenProfile }: Props) => {
                     </button>
                 </div>
             </div>
+
+        {viewPic && <PhotoViewer src={viewPic} alt={selectedUser?.fullName} onClose={() => setViewPic(null)} />}
         </div>
     );
 };

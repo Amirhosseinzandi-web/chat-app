@@ -1,6 +1,7 @@
 "use client";
 
 import { X } from "lucide-react";
+import DownloadButton from "./DownloadButton";
 import { useEffect, useRef, useState } from "react";
 
 type Props = {
@@ -52,13 +53,21 @@ const PhotoViewer = ({ src, alt, onClose }: Props) => {
             className="fixed inset-0 z-[60] bg-black/90 overlay-fade flex items-center justify-center p-4"
             onClick={onClose}
         >
-            <button
-                className="absolute top-3 right-3 btn btn-circle btn-ghost text-white z-10"
-                onClick={onClose}
-                aria-label="Close"
-            >
-                <X className="size-6" />
-            </button>
+            <div className="absolute top-3 right-3 z-10 flex items-center gap-2">
+                <DownloadButton
+                    src={src}
+                    filename="photo"
+                    className="bg-white/10 hover:bg-white/20 text-white border-white/20"
+                    label="Download photo"
+                />
+                <button
+                    className="btn btn-circle btn-ghost text-white"
+                    onClick={onClose}
+                    aria-label="Close"
+                >
+                    <X className="size-6" />
+                </button>
+            </div>
             <button
                 className="absolute bottom-4 right-4 btn btn-circle btn-ghost text-white z-10"
                 onClick={(e) => { e.stopPropagation(); toggleZoom(); }}

@@ -7,6 +7,7 @@ import { axiosInstance } from "@/lib/axios";
 import { ArrowLeft, Image as ImageIcon, Loader2, Send, Users } from "lucide-react";
 import toast from "react-hot-toast";
 import { formatMessageTime } from "@/lib/utils";
+import DownloadButton from "../shared/DownloadButton";
 import GroupInfoPanel from "./GroupInfoPanel";
 import { Fragment } from "react";
 import { computeSeparators, dayLabel, dayKey } from "@/lib/dateSeparators";
@@ -169,7 +170,17 @@ const GroupChatPanel = ({ group, onBack }: { group: GroupType; onBack: () => voi
                                 {m.forwardedFromName && (
                                     <div className="text-[11px] opacity-70 italic mb-1">Forwarded from {m.forwardedFromName}</div>
                                 )}
-                                {m.image && <img src={m.image} alt="group image" className="rounded-md mb-1 max-w-full" />}
+                                {m.image && (
+                                    <div className="relative inline-block mb-1">
+                                        <img src={m.image} alt="group image" className="rounded-md max-w-full" />
+                                        <DownloadButton
+                                            src={m.image}
+                                            filename="group-image"
+                                            className="absolute top-1.5 right-1.5"
+                                            label="Download image"
+                                        />
+                                    </div>
+                                )}
                                 {m.text && <p className="whitespace-pre-wrap break-words">{m.text}</p>}
                                 <div className="text-[10px] opacity-60 text-right mt-1">{formatMessageTime(m.createdAt)}</div>
                             </div>

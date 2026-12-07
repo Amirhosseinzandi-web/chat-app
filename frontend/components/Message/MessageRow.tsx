@@ -1,6 +1,7 @@
 "use client";
 
 import { formatMessageTime } from "@/lib/utils";
+import DownloadButton from "../shared/DownloadButton";
 import { useAuthStore } from "@/store/useAuthStore";
 import type { MessagesType } from "@/store/useChatStore";
 import { Check, CheckCheck, Copy, Forward, ListChecks, Pencil, Reply, Trash2 } from "lucide-react";
@@ -206,15 +207,23 @@ const MessageRow = ({
                         </div>
                     )}
                     {message.image && (
-                        <img
-                            src={message.image}
-                            alt="message image"
-                            className="sm:max-w-[220px] rounded-md mb-1 cursor-zoom-in"
-                            onClick={(e) => {
-                                e.stopPropagation();
-                                onImageClick(message);
-                            }}
-                        />
+                        <div className="relative inline-block mb-1">
+                            <img
+                                src={message.image}
+                                alt="message image"
+                                className="sm:max-w-[220px] rounded-md cursor-zoom-in"
+                                onClick={(e) => {
+                                    e.stopPropagation();
+                                    onImageClick(message);
+                                }}
+                            />
+                            <DownloadButton
+                                src={message.image}
+                                filename="chat-image"
+                                className="absolute top-1.5 right-1.5"
+                                label="Download image"
+                            />
+                        </div>
                     )}
                     {message.text && <p>{message.text}</p>}
                     {isOwn && (
