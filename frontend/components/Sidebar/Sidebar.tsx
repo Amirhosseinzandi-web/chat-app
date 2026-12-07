@@ -115,8 +115,12 @@ const { getUsers, users, selectedUser, setSelectedUser, isUsersLoading, unreadCo
                                     (selectedGroup?._id === g._id ? "bg-base-300" : "")
                                 }
                             >
-                                <div className="size-12 rounded-full bg-primary/20 flex items-center justify-center shrink-0">
-                                    <Users className="size-6 text-primary" />
+                                <div className="size-12 rounded-full bg-primary/20 flex items-center justify-center shrink-0 overflow-hidden">
+                                    {g.avatar ? (
+                                        <img src={g.avatar} alt={g.name} className="size-12 rounded-full object-cover" />
+                                    ) : (
+                                        <Users className="size-6 text-primary" />
+                                    )}
                                 </div>
                                 <div className="flex-1 min-w-0 text-left">
                                     <p className="font-medium truncate">{g.name}</p>

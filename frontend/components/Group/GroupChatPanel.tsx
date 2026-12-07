@@ -132,11 +132,16 @@ const GroupChatPanel = ({ group, onBack }: { group: GroupType; onBack: () => voi
                     <ArrowLeft className="size-5" />
                 </button>
                 <button
-                    className="size-10 rounded-full bg-primary/20 flex items-center justify-center shrink-0 cursor-pointer hover:opacity-80 transition-opacity"
+                    type="button"
+                    className="size-10 rounded-full bg-primary/20 flex items-center justify-center shrink-0 cursor-pointer hover:opacity-80 transition-opacity overflow-hidden"
                     onClick={() => setShowInfo(true)}
                     aria-label="Group info"
                 >
-                    <Users className="size-5 text-primary" />
+                    {group.avatar ? (
+                        <img src={group.avatar} alt={group.name} className="size-10 rounded-full object-cover" />
+                    ) : (
+                        <Users className="size-5 text-primary" />
+                    )}
                 </button>
                 <button className="min-w-0 text-left" onClick={() => setShowInfo(true)}>
                     <p className="font-semibold truncate">{group.name}</p>

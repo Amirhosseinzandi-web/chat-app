@@ -1,10 +1,10 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useGroupStore } from "@/store/useGroupStore";
 import { useChatStore } from "@/store/useChatStore";
 import { useAuthStore } from "@/store/useAuthStore";
-import { ArrowLeft, Crown, LogOut, Pencil, Shield, Trash2, UserPlus, UserMinus, X, Check } from "lucide-react";
+import { ArrowLeft, Camera, Crown, Loader2, LogOut, Pencil, Shield, Trash2, UserPlus, UserMinus, X, Check } from "lucide-react";
 import toast from "react-hot-toast";
 import PhotoViewer from "@/components/shared/PhotoViewer";
 
@@ -22,6 +22,59 @@ const GroupInfoPanel = ({ groupId, onBack }: { groupId: string; onBack: () => vo
     const [showAddMembers, setShowAddMembers] = useState(false);
     const [viewPic, setViewPic] = useState<string | null>(null);
     const [confirmDelete, setConfirmDelete] = useState(false);
+    const [avatarBusy, setAvatarBusy] = useState(false);
+    const avatarInputRef = useRef<HTMLInputElement | null>(null);
+
+    // downscale an image file to a small JPEG data URL (same approach as the
+    // chat composer) so group avatars stay light to store and send
+    const toSmallDataUrl = (file: File): Promise<string> =>
+        new Promise((resolve, reject) => {
+            const url = URL.createObjectURL(file);
+            const img = new Image();
+            const fail = (msg: string) => { URL.revokeObjectURL(url); reject(new Error(msg)); };
+            img.onload = () => {
+                try {
+                    const max = 400;
+                    const scale = Math.min(1, max / Math.max(img.naturalWidth, img.naturalHeight));
+                    const w = Math.max(1, Math.round(img.naturalWidth * scale));
+                    const h = Math.max(1, Math.round(img.naturalHeight * scale));
+                    const canvas = document.createElement("canvas");
+                    canvas.width = w;
+                    canvas.height = h;
+                    const ctx = canvas.getContext("2d");
+                    if (!ctx) { fail("canvas unavailable"); return; }
+                    ctx.drawImage(img, 0, 0, w, h);
+                    const dataUrl = canvas.toDataURL("image/jpeg", 0.85);
+                    URL.revokeObjectURL(url);
+                    if (!dataUrl || dataUrl.length < 100) { fail("empty canvas"); return; }
+                    resolve(dataUrl);
+                } catch { fail("canvas failed"); }
+            };
+            img.onerror = () => fail("decode failed");
+            img.src = url;
+        });
+
+    const handleAvatarUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
+        const input = e.target;
+        const file = input.files?.[0];
+        if (!file?.type.startsWith("image/")) {
+            input.value = "";
+            toast.error("Please select an image file.");
+            return;
+        }
+        setTimeout(() => { input.value = ""; }, 0);
+        setAvatarBusy(true);
+        try {
+            const dataUrl = await toSmallDataUrl(file);
+            const ok = await updateGroupInfo(groupId, { avatar: dataUrl });
+            if (ok) toast.success("Group photo updated");
+            else toast.error("Could not update group photo");
+        } catch {
+            toast.error("This image format is not supported by your browser.");
+        } finally {
+            setAvatarBusy(false);
+        }
+    };
 
     useEffect(() => {
         fetchGroupInfo(groupId);
@@ -86,14 +139,36 @@ const GroupInfoPanel = ({ groupId, onBack }: { groupId: string; onBack: () => vo
 
             <div className="flex-1 overflow-y-auto">
                 <div className="flex flex-col items-center gap-2 p-5 border-b border-base-300">
-                    <div
-                        className="size-20 rounded-full bg-primary/20 flex items-center justify-center cursor-pointer hover:opacity-80 transition-opacity"
-                        onClick={() => groupInfo.avatar && setViewPic(groupInfo.avatar)}
-                    >
-                        {groupInfo.avatar ? (
-                            <img src={groupInfo.avatar} alt={groupInfo.name} className="size-20 rounded-full object-cover" />
-                        ) : (
-                            <span className="text-2xl font-bold text-primary">{groupInfo.name.charAt(0).toUpperCase()}</span>
+                    <div className="relative">
+                        <div
+                            className="size-20 rounded-full bg-primary/20 flex items-center justify-center cursor-pointer hover:opacity-80 transition-opacity overflow-hidden"
+                            onClick={() => groupInfo.avatar && setViewPic(groupInfo.avatar)}
+                        >
+                            {groupInfo.avatar ? (
+                                <img src={groupInfo.avatar} alt={groupInfo.name} className="size-20 rounded-full object-cover" />
+                            ) : (
+                                <span className="text-2xl font-bold text-primary">{groupInfo.name.charAt(0).toUpperCase()}</span>
+                            )}
+                        </div>
+                        {isAdmin && (
+                            <>
+                                <input
+                                    type="file"
+                                    accept="image/*"
+                                    className="hidden"
+                                    ref={avatarInputRef}
+                                    onChange={handleAvatarUpload}
+                                />
+                                <button
+                                    type="button"
+                                    className="absolute -bottom-1 -right-1 btn btn-circle btn-xs bg-primary text-primary-content border-2 border-base-100 shadow"
+                                    onClick={() => avatarInputRef.current?.click()}
+                                    disabled={avatarBusy}
+                                    aria-label="Change group photo"
+                                >
+                                    {avatarBusy ? <Loader2 className="size-3 animate-spin" /> : <Camera className="size-3" />}
+                                </button>
+                            </>
                         )}
                     </div>
                     {editing ? (
