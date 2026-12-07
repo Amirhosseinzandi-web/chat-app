@@ -7,3 +7,6 @@ NOTES.txt
 
 # local bug reports (never commit)
 bug.txt
+
+# local screenshots for debugging (never commit)
+screenshots/
