@@ -12,8 +12,15 @@ const messageSchema = new mongoose.Schema(
         },
         receiverId: {
             type: mongoose.Schema.Types.ObjectId,
+            // may be a user id OR a group id (see groupModel); ref is kept for
+            // user chats and ignored for groups
             ref: "userModel",
             required: true
+        },
+        // true when receiverId points at a group (Telegram-style group chat)
+        isGroup: {
+            type: Boolean,
+            default: false
         },
         text: {
             trim: true,

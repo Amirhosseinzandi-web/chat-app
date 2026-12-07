@@ -9,6 +9,7 @@ import messageRoute from "./routes/messageRoute.js";
 import adminRoute from "./routes/adminRoute.js";
 import pushRoute from "./routes/pushRoute.js";
 import friendRoute from "./routes/friendRoute.js";
+import groupRoute from "./routes/groupRoute.js";
 import { setVapidKeys } from "./lib/push.js";
 import cors from "cors";
 
@@ -48,6 +49,7 @@ app.use("/api/message", messageRoute)
 app.use("/api/admin", adminRoute)
 app.use("/api/push", pushRoute)
 app.use("/api/friend", friendRoute)
+app.use("/api/group", groupRoute)
 
 // initialize the VAPID keypair (generated once by scripts/generate-vapid-keys.js)
 if (process.env.VAPID_PUBLIC_KEY && process.env.VAPID_PRIVATE_KEY) {
