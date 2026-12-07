@@ -108,6 +108,8 @@ const ChatContainerComponent = () => {
             const payload: Record<string, string> = {};
             if (forwarding.text) payload.text = forwarding.text;
             if (forwarding.image) payload.image = forwarding.image;
+            // provenance: tell the backend which message this was forwarded from
+            if (forwarding._id) payload.forwardedFrom = forwarding._id;
             await axiosInstance.post("/api/message/send/" + target._id, payload);
             toast.success("Forwarded to " + target.fullName);
         } catch {

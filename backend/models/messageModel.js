@@ -47,6 +47,18 @@ const messageSchema = new mongoose.Schema(
             type: [mongoose.Schema.Types.ObjectId],
             ref: "userModel",
             default: []
+        },
+        // Telegram-style forward provenance: set when this message was
+        // forwarded from another chat. forwardedFromName is denormalized so
+        // the label survives the original account being deleted.
+        forwardedFrom: {
+            type: mongoose.Schema.Types.ObjectId,
+            ref: "userModel",
+            default: null
+        },
+        forwardedFromName: {
+            type: String,
+            default: null
         }
     },
     { timestamps: true }

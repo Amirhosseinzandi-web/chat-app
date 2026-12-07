@@ -180,7 +180,12 @@ const MessageRow = ({
                             : "bg-base-100 rounded-bl-md")
                     }
                 >
-                    {quoted && (
+                    {message.forwardedFromName && (
+    <div className="mb-1 text-[11px] font-medium opacity-70 italic">
+        Forwarded from {message.forwardedFromName}
+    </div>
+)}
+{quoted && (
                         <div
                             className="mb-1 pl-2 border-l-2 border-current/40 opacity-80 cursor-pointer"
                             onClick={(e) => {

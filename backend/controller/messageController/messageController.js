@@ -150,7 +150,7 @@ export const getMessages = async (req, res) => {
 export const sendMessage = async (req, res) => {
     try {
 
-        const { text, imageUrl, replyTo } = req.body;
+        const { text, imageUrl, replyTo, forwardedFrom } = req.body;
         const { id: receiverId } = req.params;
         const senderId = req.user._id;
 
@@ -192,12 +192,32 @@ export const sendMessage = async (req, res) => {
             replyToId = target._id;
         }
 
+        // forward provenance: the ORIGINAL message must exist and the sender
+        // must be a party to it (they can only forward what they can see)
+        let forwardedFromId = null;
+        let forwardedFromName = null;
+        if (forwardedFrom) {
+            if (!mongoose.Types.ObjectId.isValid(forwardedFrom)) {
+                return res.status(400).json({ message: "invalid forwardedFrom id" });
+            }
+            const orig = await messageModel.findById(forwardedFrom).select("_id senderId receiverId");
+            const isParty = orig && (orig.senderId.equals(senderId) || orig.receiverId.equals(senderId));
+            if (!isParty) {
+                return res.status(403).json({ message: "cannot forward a message you are not part of" });
+            }
+            forwardedFromId = orig.senderId.equals(senderId) ? orig.receiverId : orig.senderId;
+            const origSender = await userModel.findById(forwardedFromId).select("fullName");
+            forwardedFromName = origSender?.fullName || "Unknown";
+        }
+
         const newMessage = await messageModel.create({
             senderId,
             receiverId,
             text: text,
             image: imageUrl,
-            replyTo: replyToId
+            replyTo: replyToId,
+            forwardedFrom: forwardedFromId,
+            forwardedFromName
         })
 
         res.status(201).json(newMessage)

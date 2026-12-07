@@ -27,6 +27,9 @@ export type MessagesType = {
     createdAt: string
     replyTo?: string | null
     edited?: boolean
+    // Telegram-style forward provenance
+    forwardedFrom?: string | null
+    forwardedFromName?: string | null
 }
 
 
