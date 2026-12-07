@@ -1,8 +1,9 @@
 "use client";
 
 import { useState } from "react";
-import { AtSign, Camera, Check, KeyRound, Mail, Pencil, User, X } from "lucide-react";
+import { AtSign, Camera, Check, Eye, EyeOff, KeyRound, Mail, Pencil, User, X } from "lucide-react";
 import { useAuthStore } from "@/store/useAuthStore";
+import toast from "react-hot-toast";
 import { useRequireAuth } from "@/hooks/useRequireAuth";
 import UsernameForm from "@/components/Friend/UsernameForm";
 import imageCompression from "browser-image-compression";
@@ -18,6 +19,7 @@ const ProfilePageComponent = () => {
     const [editing, setEditing] = useState<"name" | "email" | "id" | "pass" | null>(null);
     const [passForm, setPassForm] = useState({ current: "", next: "", confirm: "" });
     const [passBusy, setPassBusy] = useState(false);
+    const [showPass, setShowPass] = useState(false);
     const [passMsg, setPassMsg] = useState<{ kind: "ok" | "err"; text: string } | null>(null);
     const [draft, setDraft] = useState("");
 
@@ -52,10 +54,12 @@ const ProfilePageComponent = () => {
                 newPassword: passForm.next,
             });
             setPassMsg({ kind: "ok", text: "Password changed. Other devices were logged out." });
+            toast.success("Password changed successfully!");
             setPassForm({ current: "", next: "", confirm: "" });
         } catch (err: unknown) {
             const axiosErr = err as { response?: { data?: { message?: string } } };
             setPassMsg({ kind: "err", text: axiosErr.response?.data?.message || "Failed to change password" });
+            toast.error(axiosErr.response?.data?.message || "Failed to change password");
         } finally {
             setPassBusy(false);
         }
@@ -237,27 +241,42 @@ const ProfilePageComponent = () => {
                             </div>
                             {editing === "pass" ? (
                                 <div className="space-y-2">
-                                    <input
-                                        className="input input-sm input-bordered w-full"
-                                        type="password"
-                                        placeholder="Current password"
-                                        value={passForm.current}
-                                        onChange={(e) => setPassForm({ ...passForm, current: e.target.value })}
-                                    />
-                                    <input
-                                        className="input input-sm input-bordered w-full"
-                                        type="password"
-                                        placeholder="New password (min 6)"
-                                        value={passForm.next}
-                                        onChange={(e) => setPassForm({ ...passForm, next: e.target.value })}
-                                    />
-                                    <input
-                                        className="input input-sm input-bordered w-full"
-                                        type="password"
-                                        placeholder="Repeat new password"
-                                        value={passForm.confirm}
-                                        onChange={(e) => setPassForm({ ...passForm, confirm: e.target.value })}
-                                    />
+<div className="relative">
+    <input
+      className="input input-sm input-bordered w-full pr-10"
+      type={showPass ? "text" : "password"}
+      placeholder="Current password"
+      value={passForm.current}
+      onChange={(e) => setPassForm({ ...passForm, current: e.target.value })}
+    />
+    <button type="button" className="absolute inset-y-0 right-0 pr-3 flex items-center text-base-content/50" onClick={() => setShowPass(!showPass)} aria-label="Toggle password visibility">
+      {showPass ? <EyeOff className="size-4" /> : <Eye className="size-4" />}
+    </button>
+  </div>
+<div className="relative">
+    <input
+      className="input input-sm input-bordered w-full pr-10"
+      type={showPass ? "text" : "password"}
+      placeholder="New password (min 6)"
+      value={passForm.next}
+      onChange={(e) => setPassForm({ ...passForm, next: e.target.value })}
+    />
+    <button type="button" className="absolute inset-y-0 right-0 pr-3 flex items-center text-base-content/50" onClick={() => setShowPass(!showPass)} aria-label="Toggle password visibility">
+      {showPass ? <EyeOff className="size-4" /> : <Eye className="size-4" />}
+    </button>
+  </div>
+<div className="relative">
+    <input
+      className="input input-sm input-bordered w-full pr-10"
+      type={showPass ? "text" : "password"}
+      placeholder="Repeat new password"
+      value={passForm.confirm}
+      onChange={(e) => setPassForm({ ...passForm, confirm: e.target.value })}
+    />
+    <button type="button" className="absolute inset-y-0 right-0 pr-3 flex items-center text-base-content/50" onClick={() => setShowPass(!showPass)} aria-label="Toggle password visibility">
+      {showPass ? <EyeOff className="size-4" /> : <Eye className="size-4" />}
+    </button>
+  </div>
                                     {passMsg && (
                                         <p className={passMsg.kind === "ok" ? "text-sm text-success" : "text-sm text-error"}>{passMsg.text}</p>
                                     )}

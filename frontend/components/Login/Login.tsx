@@ -5,6 +5,7 @@ import { Eye, EyeOff, Loader2, Lock, Mail, MessageSquare } from "lucide-react";
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { axiosInstance } from "@/lib/axios";
+import toast from "react-hot-toast";
 import AuthImagePattern from "../shared/AuthImagePattern";
 import { useRouter } from "next/navigation";
 
@@ -19,6 +20,7 @@ const LoginComponent = () => {
     const [forgotCode, setForgotCode] = useState("");
     const [forgotNew, setForgotNew] = useState("");
     const [forgotBusy, setForgotBusy] = useState(false);
+    const [showResetPass, setShowResetPass] = useState(false);
     const [forgotMsg, setForgotMsg] = useState<string | null>(null);
     const [formData, setFormData] = useState({ email: "", password: "" });
     const { login, isLoginingIn, authUser, isCheckingAuth } = useAuthStore();
@@ -62,6 +64,7 @@ const LoginComponent = () => {
                 newPassword: forgotNew,
             }, { timeout: 60000 });
             setForgotMsg("Password reset! You can sign in with the new password.");
+            toast.success("Password reset successfully! Sign in with your new password.");
             setForgotStep(null);
             setForgotCode(""); setForgotNew("");
         } catch (err: unknown) {
@@ -188,13 +191,18 @@ const LoginComponent = () => {
                                             value={forgotCode}
                                             onChange={(e) => setForgotCode(e.target.value.replace(/\D/g, ""))}
                                         />
-                                        <input
-                                            type="password"
-                                            className="input input-bordered input-sm w-full"
-                                            placeholder="New password (min 6)"
-                                            value={forgotNew}
-                                            onChange={(e) => setForgotNew(e.target.value)}
-                                        />
+                                        <div className="relative">
+                                            <input
+                                                type={showResetPass ? "text" : "password"}
+                                                className="input input-bordered input-sm w-full pr-10"
+                                                placeholder="New password (min 6)"
+                                                value={forgotNew}
+                                                onChange={(e) => setForgotNew(e.target.value)}
+                                            />
+                                            <button type="button" className="absolute inset-y-0 right-0 pr-3 flex items-center text-base-content/50" onClick={() => setShowResetPass(!showResetPass)} aria-label="Toggle password visibility">
+                                                {showResetPass ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+                                            </button>
+                                        </div>
                                         <button type="button" className="btn btn-sm btn-primary w-full" disabled={forgotBusy || forgotCode.length !== 6 || forgotNew.length < 6} onClick={verifyAndReset}>
                                             {forgotBusy ? <span className="loading loading-spinner loading-xs" /> : "Set new password"}
                                         </button>
