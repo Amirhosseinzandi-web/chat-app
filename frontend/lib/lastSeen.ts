@@ -1,21 +1,24 @@
 /**
- * Telegram-style "last seen" text. Pure + testable, no deps.
- * Returns null when there is no timestamp or it is hidden by privacy.
+ * Telegram-style "last seen" text.
+ * - online -> "online"
+ * - visible timestamp -> EXACT time of last visit ("last seen at 4:36 PM",
+ *   "last seen yesterday at 4:36 PM", "last seen 7 Dec at 4:36 PM")
+ * - hidden / no timestamp -> the vague "last seen recently" (Telegram shows
+ *   this when the timestamp is hidden by privacy), never blank.
  */
 export const lastSeenText = (lastSeen: string | null | undefined, isOnline?: boolean): string | null => {
     if (isOnline) return "online";
-    if (!lastSeen) return null;
-    const then = new Date(lastSeen).getTime();
-    if (Number.isNaN(then)) return null;
-    const diff = Date.now() - then;
-    const min = Math.floor(diff / 60000);
-    if (min < 1) return "last seen just now";
-    if (min < 60) return `last seen ${min} min ago`;
-    const hrs = Math.floor(min / 60);
-    if (hrs < 24) return `last seen ${hrs} hour${hrs === 1 ? "" : "s"} ago`;
-    const days = Math.floor(hrs / 24);
-    if (days === 1) return "last seen yesterday";
-    if (days < 7) return `last seen ${days} days ago`;
-    const date = new Date(then).toLocaleDateString("en-GB", { day: "numeric", month: "short" });
-    return `last seen ${date}`;
+    if (!lastSeen) return "last seen recently";
+    const then = new Date(lastSeen);
+    if (Number.isNaN(then.getTime())) return "last seen recently";
+    const time = then.toLocaleTimeString("en-GB", { hour: "numeric", minute: "2-digit" });
+    const today = new Date();
+    const sameDay = then.toDateString() === today.toDateString();
+    const yesterday = new Date(today);
+    yesterday.setDate(today.getDate() - 1);
+    const isYesterday = then.toDateString() === yesterday.toDateString();
+    if (sameDay) return "last seen at " + time;
+    if (isYesterday) return "last seen yesterday at " + time;
+    const date = then.toLocaleDateString("en-GB", { day: "numeric", month: "short" });
+    return "last seen " + date + " at " + time;
 };
