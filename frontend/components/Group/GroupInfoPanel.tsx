@@ -22,6 +22,9 @@ const GroupInfoPanel = ({ groupId, onBack }: { groupId: string; onBack: () => vo
     const [showAddMembers, setShowAddMembers] = useState(false);
     const [viewPic, setViewPic] = useState<string | null>(null);
     const [confirmDelete, setConfirmDelete] = useState(false);
+    const [deleting, setDeleting] = useState(false);
+    const [leaving, setLeaving] = useState(false);
+    const [busyMember, setBusyMember] = useState<string | null>(null);
     const [avatarBusy, setAvatarBusy] = useState(false);
     const avatarInputRef = useRef<HTMLInputElement | null>(null);
 
@@ -108,13 +111,19 @@ const GroupInfoPanel = ({ groupId, onBack }: { groupId: string; onBack: () => vo
     };
 
     const doLeave = async () => {
+        if (leaving) return;
+        setLeaving(true);
         const ok = await leaveGroup(groupId);
+        setLeaving(false);
         if (ok) { toast.success("You left the group"); onBack(); }
         else toast.error("Could not leave group");
     };
 
     const doDelete = async () => {
+        if (deleting) return; // duplicate-click guard
+        setDeleting(true);
         const ok = await deleteGroup(groupId);
+        setDeleting(false);
         if (ok) { toast.success("Group deleted"); onBack(); }
         else toast.error("Could not delete group");
     };
@@ -248,8 +257,12 @@ const GroupInfoPanel = ({ groupId, onBack }: { groupId: string; onBack: () => vo
                                         <button
                                             className="btn btn-ghost btn-xs btn-circle"
                                             title={m.role === "admin" ? "Demote from admin" : "Promote to admin"}
+                                            disabled={busyMember === m._id}
                                             onClick={async () => {
+                                                if (busyMember) return;
+                                                setBusyMember(m._id);
                                                 const ok = await setAdmin(groupId, m._id, m.role !== "admin");
+                                                setBusyMember(null);
                                                 if (ok) toast.success(m.role === "admin" ? "Demoted" : "Promoted to admin");
                                                 else toast.error("Could not change role");
                                             }}
@@ -261,8 +274,12 @@ const GroupInfoPanel = ({ groupId, onBack }: { groupId: string; onBack: () => vo
                                         <button
                                             className="btn btn-ghost btn-xs btn-circle text-error"
                                             title="Remove member"
+                                            disabled={busyMember === m._id}
                                             onClick={async () => {
+                                                if (busyMember) return;
+                                                setBusyMember(m._id);
                                                 const ok = await removeMember(groupId, m._id);
+                                                setBusyMember(null);
                                                 if (ok) toast.success("Member removed");
                                                 else toast.error("Could not remove member");
                                             }}
@@ -279,7 +296,7 @@ const GroupInfoPanel = ({ groupId, onBack }: { groupId: string; onBack: () => vo
 
             <div className="p-3 border-t border-base-300 space-y-2">
                 {!isOwner && (
-                    <button className="btn btn-sm btn-ghost w-full text-error gap-2" onClick={doLeave}>
+                    <button className="btn btn-sm btn-ghost w-full text-error gap-2" onClick={doLeave} disabled={leaving}>
                         <LogOut className="size-4" /> Leave group
                     </button>
                 )}
@@ -307,7 +324,9 @@ const GroupInfoPanel = ({ groupId, onBack }: { groupId: string; onBack: () => vo
                         </p>
                         <div className="flex gap-2">
                             <button className="btn btn-sm btn-ghost flex-1" onClick={() => setConfirmDelete(false)}>Cancel</button>
-                            <button className="btn btn-sm btn-error flex-1" onClick={doDelete}>Delete</button>
+                            <button className="btn btn-sm btn-error flex-1" onClick={doDelete} disabled={deleting}>
+                                {deleting ? <span className="loading loading-spinner loading-xs"></span> : "Delete"}
+                            </button>
                         </div>
                     </div>
                 </div>
@@ -365,7 +384,7 @@ const AddMembersModal = ({ groupId, existingIds, onClose }: { groupId: string; e
                     </div>
                 )}
                 <button className="btn btn-sm btn-primary w-full" onClick={submit} disabled={busy || selected.size === 0}>
-                    {busy ? "Adding..." : "Add " + (selected.size || "")}
+                    {busy ? (<><span className="loading loading-spinner loading-xs"></span> Adding...</>) : "Add " + (selected.size || "")}
                 </button>
             </div>
         </div>

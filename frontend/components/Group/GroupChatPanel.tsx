@@ -273,7 +273,7 @@ const GroupChatPanel = ({ group, onBack }: { group: GroupType; onBack: () => voi
                             enabled:bg-primary enabled:hover:scale-105 enabled:active:scale-95
                             disabled:bg-base-300 disabled:text-base-content/40"
                     >
-                        <Send size={20} className="-ml-0.5 mt-0.5" />
+                        {sending ? <span className="loading loading-spinner loading-xs"></span> : <Send size={20} className="-ml-0.5 mt-0.5" />}
                     </button>
                 </form>
             </div>

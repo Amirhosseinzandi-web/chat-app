@@ -75,7 +75,7 @@ const CreateGroupModal = ({ onClose }: { onClose: () => void }) => {
                     disabled={!name.trim() || selected.size < 1 || busy}
                     onClick={create}
                 >
-                    {busy ? "Creating..." : "Create group"}
+                    {busy ? (<><span className="loading loading-spinner loading-xs"></span> Creating...</>) : "Create group"}
                 </button>
             </div>
         </div>

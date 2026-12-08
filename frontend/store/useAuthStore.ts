@@ -27,6 +27,7 @@ type AuthStoreType = {
     authUser: null | User
     isSigningUp: boolean
     isLoginingIn: boolean
+    isLoggingOut: boolean
     isUpdatingProfile: boolean
     isCheckingAuth: boolean
     onlineUsers: string[]
@@ -55,6 +56,7 @@ export const useAuthStore = create<AuthStoreType>((set, get) => ({
     authUser: null,
     isSigningUp: false,
     isLoginingIn: false,
+    isLoggingOut: false,
     isUpdatingProfile: false,
     isCheckingAuth: true,
     onlineUsers: [],
@@ -103,6 +105,10 @@ export const useAuthStore = create<AuthStoreType>((set, get) => ({
     },
 
     logOut: async () => {
+        // logic-layer duplicate guard: a second call while one is in flight
+        // is a no-op (protects against direct store calls too)
+        if (get().isLoggingOut) return;
+        set({ isLoggingOut: true });
         try {
 
             await axiosInstance.delete("/api/auth/logout");
@@ -114,6 +120,8 @@ export const useAuthStore = create<AuthStoreType>((set, get) => ({
 
         } catch {
             toast.error("logout failed");
+        } finally {
+            set({ isLoggingOut: false });
         }
     },
 

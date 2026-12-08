@@ -3,6 +3,7 @@ import { useAuthStore } from "@/store/useAuthStore";
 import { useChatStore } from "@/store/useChatStore";
 import { useGroupStore } from "@/store/useGroupStore";
 import { LogOut, MessageSquare, Settings, Shield, User } from "lucide-react";
+import AsyncButton from "@/components/shared/AsyncButton";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import NotificationBell from "@/components/Friend/NotificationBell";
@@ -68,10 +69,14 @@ const Navbar = () => {
                                     <User className="size-5" />
                                     <span className="hidden sm:inline">Profile</span>
                                 </Link>
-                                <button className="flex gap-2 items-center" onClick={logOut}>
+                                <AsyncButton
+                                    action={logOut}
+                                    className="flex gap-2 items-center btn btn-ghost btn-sm"
+                                    aria-label="Logout"
+                                >
                                     <LogOut className="size-5" />
                                     <span className="hidden sm:inline">Logout</span>
-                                </button>
+                                </AsyncButton>
                             </div>
                         )}
 

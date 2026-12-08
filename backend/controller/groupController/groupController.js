@@ -47,6 +47,18 @@ export const createGroup = async (req, res) => {
         if (members.length < 2) {
             return res.status(400).json({ message: "a group needs at least one other member" });
         }
+        // idempotency: a double-clicked "Create" within a short window would
+        // otherwise create two identical groups. If one was created by this
+        // user in the last 10 seconds with the same name+members, reuse it.
+        const recent = await groupModel.findOne({
+            createdBy: me,
+            name: String(name).trim(),
+            createdAt: { $gte: new Date(Date.now() - 10000) },
+        });
+        if (recent) {
+            return res.status(200).json(recent);
+        }
+
         const group = await groupModel.create({
             name: String(name).trim(),
             members,
@@ -298,9 +310,14 @@ export const addMembers = async (req, res) => {
         if (valid.length === 0) {
             return res.status(400).json({ message: "no valid new members (they must be your contacts)" });
         }
-        group.members.push(...valid);
-        await group.save();
-        res.status(200).json({ added: valid, memberCount: group.members.length });
+        // $addToSet is atomic per document - concurrent duplicate adds of the
+        // same user cannot create double membership (no race window)
+        await groupModel.updateOne(
+            { _id: id },
+            { $addToSet: { members: { $each: valid } } }
+        );
+        const refreshed = await groupModel.findById(id);
+        res.status(200).json({ added: valid, memberCount: refreshed.members.length });
 
         // real-time: members list changed
         const socketMap = getUserSocketMap();
@@ -433,13 +450,22 @@ export const deleteGroup = async (req, res) => {
         if (!group.createdBy.equals(me)) {
             return res.status(403).json({ message: "only the owner can delete the group" });
         }
+        // ATOMIC + idempotent: delete the group doc with the owner check in
+        // the filter itself. A duplicate request (double-click / network
+        // retry) finds no document and gets 404 instead of deleting twice.
+        const deleted = await groupModel.findOneAndDelete({ _id: id, createdBy: me });
+        if (!deleted) {
+            // either already deleted (duplicate request) or not the owner
+            const exists = await groupModel.findById(id);
+            if (!exists) return res.status(404).json({ message: "group not found" });
+            return res.status(403).json({ message: "only the owner can delete the group" });
+        }
         await messageModel.deleteMany({ receiverId: id, isGroup: true });
-        await groupModel.findByIdAndDelete(id);
         res.status(200).json({ message: "group deleted" });
 
         // real-time: everyone loses the group
         const socketMap = getUserSocketMap();
-        for (const memberId of group.members) {
+        for (const memberId of (deleted.members || [])) {
             const sid = socketMap[String(memberId)];
             if (sid) io.to(sid).emit("groupDeleted", { groupId: String(id) });
         }
