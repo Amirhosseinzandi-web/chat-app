@@ -33,7 +33,9 @@ type FriendStoreType = {
     hasUsername: boolean;
     myUsername: string | null;
     isCheckingUsername: boolean;
-    isLoadingNotifications: boolean;
+    isLoadingNotifications: boolean
+    // ids of friend requests currently being accepted/rejected (duplicate guard)
+    pendingRequestIds: string[];
 
     fetchNotifications: () => Promise<void>;
     markNotificationsRead: (id?: string) => Promise<void>;
@@ -52,6 +54,7 @@ export const useFriendStore = create<FriendStoreType>((set, get) => ({
     myUsername: null,
     isCheckingUsername: false,
     isLoadingNotifications: false,
+    pendingRequestIds: [],
 
     fetchNotifications: async () => {
         set({ isLoadingNotifications: true });
@@ -148,6 +151,8 @@ export const useFriendStore = create<FriendStoreType>((set, get) => ({
     },
 
     acceptRequest: async (requestId) => {
+        if (get().pendingRequestIds.includes(requestId)) return false; // duplicate guard
+        set({ pendingRequestIds: [...get().pendingRequestIds, requestId] });
         try {
             await axiosInstance.post("/api/friend/accept/" + requestId);
             toast.success("Connected");
@@ -157,10 +162,14 @@ export const useFriendStore = create<FriendStoreType>((set, get) => ({
             console.log("error in acceptRequest, error is ==> ", err);
             toast.error("Could not accept the request");
             return false;
+        } finally {
+            set({ pendingRequestIds: get().pendingRequestIds.filter((id) => id !== requestId) });
         }
     },
 
     rejectRequest: async (requestId) => {
+        if (get().pendingRequestIds.includes(requestId)) return false;
+        set({ pendingRequestIds: [...get().pendingRequestIds, requestId] });
         try {
             await axiosInstance.post("/api/friend/reject/" + requestId);
             await get().fetchNotifications();
@@ -169,6 +178,8 @@ export const useFriendStore = create<FriendStoreType>((set, get) => ({
             console.log("error in rejectRequest, error is ==> ", err);
             toast.error("Could not reject the request");
             return false;
+        } finally {
+            set({ pendingRequestIds: get().pendingRequestIds.filter((id) => id !== requestId) });
         }
     },
 }));

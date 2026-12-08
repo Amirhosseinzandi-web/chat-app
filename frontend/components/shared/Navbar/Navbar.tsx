@@ -71,10 +71,10 @@ const Navbar = () => {
                                 </Link>
                                 <AsyncButton
                                     action={logOut}
-                                    className="flex gap-2 items-center btn btn-ghost btn-sm"
+                                    className="btn btn-ghost btn-sm gap-2 inline-flex items-center"
                                     aria-label="Logout"
                                 >
-                                    <LogOut className="size-5" />
+                                    <LogOut className="size-5 shrink-0" />
                                     <span className="hidden sm:inline">Logout</span>
                                 </AsyncButton>
                             </div>

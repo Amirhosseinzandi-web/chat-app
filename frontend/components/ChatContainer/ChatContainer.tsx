@@ -28,6 +28,7 @@ const ChatContainerComponent = () => {
     // ---- message actions ----
     const [deleteFor, setDeleteFor] = useState<MessagesType | null>(null);
     const [forwarding, setForwarding] = useState<MessagesType | null>(null);
+    const [forwardBusy, setForwardBusy] = useState(false);
     const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set());
     const selecting = selectedIds.size > 0;
 
@@ -104,7 +105,8 @@ const ChatContainerComponent = () => {
     };
 
     const forwardTo = async (target: UsersType) => {
-        if (!forwarding) return;
+        if (!forwarding || forwardBusy) return; // duplicate-click guard
+        setForwardBusy(true);
         try {
             const payload: Record<string, string> = {};
             if (forwarding.text) payload.text = forwarding.text;
@@ -115,6 +117,8 @@ const ChatContainerComponent = () => {
             toast.success("Forwarded to " + target.fullName);
         } catch {
             toast.error("something went wrong");
+        } finally {
+            setForwardBusy(false);
         }
     };
 

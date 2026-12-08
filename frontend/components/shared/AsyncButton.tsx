@@ -26,7 +26,7 @@ const AsyncButton = ({ action, children, loadingContent, disabled, className = "
             onClick={(e) => { e.preventDefault(); run(action); }}
             className={"relative " + className}
         >
-            <span className={pending ? "invisible" : ""}>{children}</span>
+            <span className={"inline-flex items-center gap-2 " + (pending ? "invisible" : "")}>{children}</span>
             {pending && (
                 <span className="absolute inset-0 flex items-center justify-center">
                     {loadingContent ?? <Loader2 className="size-4 animate-spin" />}

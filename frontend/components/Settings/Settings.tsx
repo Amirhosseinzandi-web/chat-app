@@ -131,6 +131,8 @@ const SettingsComponent = () => {
     };
 
     const handleTestPush = async () => {
+        if (pushState.busy) return; // duplicate-click guard
+        setPushState((s) => ({ ...s, busy: true }));
         try {
             const res = await axiosInstance.post("/api/push/test");
             if (res.data.sent > 0) toast.success("Test notification sent - look at your device!");
