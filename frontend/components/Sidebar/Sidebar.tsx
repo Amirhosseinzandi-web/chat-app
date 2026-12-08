@@ -171,8 +171,8 @@ const { getUsers, users, selectedUser, setSelectedUser, isUsersLoading, unreadCo
                             {/* bookmark badge sits fully OUTSIDE the round image
                                 (bottom-right, slightly offset) so it is never
                                 clipped by the circle - like Telegram */}
-                            <span className="absolute -bottom-0.5 -right-0.5 bg-primary text-primary-content
-                                rounded-full p-1 border-2 border-base-100 z-10">
+                            <span className="absolute -bottom-1 -right-1 bg-primary text-primary-content
+                                rounded-full p-1 border-2 border-base-100 z-10 shadow">
                                 <Bookmark className="size-3" />
                             </span>
                         </div>

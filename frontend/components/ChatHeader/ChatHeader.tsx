@@ -46,7 +46,7 @@ const ChatHeader = ({ onOpenProfile }: Props) => {
                             if (pic) setViewPic(pic);
                             else onOpenProfile();
                         }}
-                        className="avatar shrink-0 hover:opacity-80 transition-opacity cursor-pointer"
+                        className="shrink-0 hover:opacity-80 transition-opacity cursor-pointer"
                         aria-label="Open profile"
                     >
                         <div className="size-11 rounded-full relative">
@@ -55,7 +55,7 @@ const ChatHeader = ({ onOpenProfile }: Props) => {
                                 alt={selectedUser?.fullName}
                             />
                             {isSaved && (
-                                <span className="absolute -bottom-0.5 -right-0.5 bg-primary text-primary-content rounded-full p-1 border-2 border-base-100">
+                                <span className="absolute -bottom-1 -right-1 bg-primary text-primary-content rounded-full p-1 border-2 border-base-100 z-10 shadow">
                                     <Bookmark className="size-3" />
                                 </span>
                             )}
