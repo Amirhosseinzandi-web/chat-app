@@ -162,14 +162,17 @@ const { getUsers, users, selectedUser, setSelectedUser, isUsersLoading, unreadCo
                             (selectedId === savedEntry._id ? "bg-base-300" : "")
                         }
                     >
-                        <div className="relative shrink-0">
+                        <div className="relative shrink-0 size-12">
                             <img
                                 src={savedEntry.profilePic || "/avatar.png"}
                                 alt="Saved Messages"
                                 className="size-12 object-cover rounded-full"
                             />
-                            <span className="absolute bottom-0 right-0 bg-primary text-primary-content
-                                rounded-full p-1 border-2 border-base-100">
+                            {/* bookmark badge sits fully OUTSIDE the round image
+                                (bottom-right, slightly offset) so it is never
+                                clipped by the circle - like Telegram */}
+                            <span className="absolute -bottom-0.5 -right-0.5 bg-primary text-primary-content
+                                rounded-full p-1 border-2 border-base-100 z-10">
                                 <Bookmark className="size-3" />
                             </span>
                         </div>
