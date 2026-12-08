@@ -73,10 +73,14 @@ export const getUsersForSidebar = async (req, res) => {
         const unreadCounts = {};
         for (const row of unreadRows) unreadCounts[String(row._id)] = row.count;
 
+        // Telegram rule: "nobody" means NOBODY sees the timestamp - including
+        // the owner themself (they only ever see the vague "last seen
+        // recently" label). So gate on BOTH the viewer's and the target's
+        // visibility setting.
+        const viewerIsNobody = req.user.lastSeenVisibility === "nobody";
         res.status(200).json(filteredUsers.map((u) => {
             const obj = u.toObject();
-            // privacy gate for last seen (Telegram-style)
-            if (obj.lastSeenVisibility === "nobody") {
+            if (viewerIsNobody || obj.lastSeenVisibility === "nobody") {
                 obj.lastSeen = null;
             }
             delete obj.lastSeenVisibility; // not needed by the client
