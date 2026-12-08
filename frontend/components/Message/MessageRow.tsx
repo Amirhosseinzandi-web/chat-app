@@ -229,9 +229,9 @@ const MessageRow = ({
                     {isOwn && (
                         <div className="flex items-center justify-end gap-0.5 mt-0.5 -mb-1">
                             {message.readBy && message.readBy.length > 0 ? (
-                                <CheckCheck className="size-3.5 text-success" aria-label="Read" />
+                                <CheckCheck className="size-3.5 text-primary-content" aria-label="Read" />
                             ) : (
-                                <Check className="size-3.5 opacity-60" aria-label="Sent" />
+                                <Check className="size-3.5 text-primary-content opacity-60" aria-label="Sent" />
                             )}
                         </div>
                     )}

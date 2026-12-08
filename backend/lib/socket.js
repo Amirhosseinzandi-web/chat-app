@@ -81,7 +81,14 @@ io.on("connection", (socket) => {
                 if (!u) return;
                 const since = u.lastSeen ? Date.now() - new Date(u.lastSeen).getTime() : Infinity;
                 if (since > 60000) {
-                    return userModel.findByIdAndUpdate(userId, { lastSeen: new Date() }).catch(() => {});
+                    const stamp = new Date();
+                    return userModel.findByIdAndUpdate(userId, { lastSeen: stamp }).then((updated) => {
+                        if (!updated) return;
+                        // respect the user's own privacy setting: only broadcast
+                        // the timestamp when they allow contacts/everyone to see it
+                        if (updated.lastSeenVisibility === "nobody") return;
+                        io.emit("userLastSeen", { userId: String(userId), lastSeen: stamp });
+                    }).catch(() => {});
                 }
             }).catch(() => {});
         }

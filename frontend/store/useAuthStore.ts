@@ -194,6 +194,23 @@ export const useAuthStore = create<AuthStoreType>((set, get) => ({
         newSocket.on("getOnlineUsers", (userId) => {
             set({ onlineUsers: userId })
         });
+
+        // live last-seen updates: when a contact goes offline the server
+        // broadcasts their new lastSeen so the sidebar/header update instantly
+        newSocket.on("userLastSeen", ({ userId, lastSeen }: { userId: string; lastSeen: string }) => {
+            // update the chat store's user list entry if present
+            import("@/store/useChatStore").then(({ useChatStore }) => {
+                useChatStore.setState((state) => {
+                    const users = state.users.map((u) =>
+                        u._id === userId ? { ...u, lastSeen } : u
+                    );
+                    const selectedUser = state.selectedUser?._id === userId
+                        ? { ...state.selectedUser, lastSeen }
+                        : state.selectedUser;
+                    return { users, selectedUser };
+                });
+            }).catch(() => {});
+        });
     },
 
     disconnectSocket: () => {
