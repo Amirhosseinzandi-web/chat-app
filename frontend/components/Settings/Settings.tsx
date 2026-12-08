@@ -139,6 +139,9 @@ const SettingsComponent = () => {
             else toast.error("No device to send to");
         } catch {
             toast.error("Could not send test");
+        } finally {
+            // ALWAYS release the lock, or the button stays disabled forever
+            setPushState((s) => ({ ...s, busy: false }));
         }
     };
 

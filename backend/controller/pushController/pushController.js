@@ -101,12 +101,18 @@ export const sendTestPush = async (req, res) => {
         const failed = [];
         for (const sub of subs) {
             try {
-                await pushToSubscription(sub, {
+                const alive = await pushToSubscription(sub, {
                     title: "Chatty",
                     body: "This is a test notification 🎉",
                     conversationId: String(req.user._id),
                 });
-                ok++;
+                if (alive) ok++;
+                else {
+                    // the push service says this subscription is gone (404/410):
+                    // remove it so the next test/send doesn't keep failing on it
+                    await pushSubscriptionModel.deleteOne({ _id: sub._id });
+                    failed.push("subscription expired (removed)");
+                }
             } catch (e) {
                 failed.push(e.message);
             }
