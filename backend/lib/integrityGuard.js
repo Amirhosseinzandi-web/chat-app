@@ -16,6 +16,13 @@ export const usersIntegrityCheck = async () => {
         const users = await db.collection("users").find({}, { projection: { email: 1 } }).toArray();
         const emails = users.map((u) => u.email).sort();
 
+        // one-time backfill: users created before the lastSeenVisibility
+        // field existed have it undefined - give them the schema default
+        await db.collection("users").updateMany(
+            { lastSeenVisibility: { $exists: false } },
+            { $set: { lastSeenVisibility: "contacts" } }
+        );
+
         const marker = await db.collection("auditlogs").findOne(
             { action: "integrity.baseline" },
             { sort: { createdAt: -1 } }
