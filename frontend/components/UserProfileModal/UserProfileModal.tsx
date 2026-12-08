@@ -62,7 +62,7 @@ const UserProfileModal = ({ user, isSaved, isOnline, onClose }: Props) => {
                                 />
 
                                 {isSaved && (
-                                    <span className="absolute bottom-0 right-0 bg-primary text-primary-content rounded-full p-1.5 border-2 border-base-100">
+                                    <span className="absolute -bottom-1 -right-1 bg-primary text-primary-content rounded-full p-1.5 border-2 border-base-100 z-10 shadow">
                                         <Bookmark className="size-4" />
                                     </span>
                                 )}
