@@ -53,6 +53,7 @@ const ChatHeader = ({ onOpenProfile }: Props) => {
                             <img
                                 src={isSaved ? authUser?.profilePic || "/avatar.png" : selectedUser?.profilePic || "/avatar.png"}
                                 alt={selectedUser?.fullName}
+                                className="size-11 rounded-full object-cover"
                             />
                             {isSaved && (
                                 <span className="absolute -bottom-1 -right-1 bg-primary text-primary-content rounded-full p-1 border-2 border-base-100 z-10 shadow">
