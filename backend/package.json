@@ -32,6 +32,12 @@
     "socket.io-parser": "^4.2.6",
     "proxy-addr": "^2.0.8",
     "lodash": "^4.17.23",
-    "mongoose": "^8.9.5"
+    "mongoose": "^8.9.5",
+    "mongodb": "^6.22.0"
+  },
+  "pnpm": {
+    "overrides": {
+      "mongodb": "^6.22.0"
+    }
   }
 }
