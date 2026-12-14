@@ -56,6 +56,23 @@ const GroupChatPanel = ({ group, onBack }: { group: GroupType; onBack: () => voi
         bottomRef.current?.scrollIntoView({ behavior: "smooth" });
     }, [messages]);
 
+    // live group messages: the backend emits "newGroupMessage" to every online
+    // member when someone posts. Without this listener the panel only showed
+    // messages after a manual refresh.
+    useEffect(() => {
+        const socket = useAuthStore.getState().socket;
+        if (!socket) return;
+        const onNewGroupMessage = (msg: GroupMessage & { groupId: string }) => {
+            if (msg.groupId !== group._id) return;
+            // dedupe: the sender already appended their own message locally
+            setMessages((prev) =>
+                prev.some((m) => m._id === msg._id) ? prev : [...prev, msg]
+            );
+        };
+        socket.on("newGroupMessage", onNewGroupMessage);
+        return () => { socket.off("newGroupMessage", onNewGroupMessage); };
+    }, [group._id]);
+
     // same downscale pipeline as the private-chat composer (canvas -> small JPEG)
     const toSmallDataUrl = (file: File): Promise<string> =>
         new Promise((resolve, reject) => {
