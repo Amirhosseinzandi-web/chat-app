@@ -133,12 +133,16 @@ const HomeComponent = () => {
             }
         };
 
+        // a new group message: refresh the sidebar list (preview + unread badge)
+        const onNewGroupMessage = () => { fetchGroups(); };
         socket.on("groupUpdated", onGroupUpdated);
+        socket.on("newGroupMessage", onNewGroupMessage);
         socket.on("groupMembersChanged", onMembersChanged);
         socket.on("groupMemberRemoved", onMemberRemoved);
         socket.on("groupDeleted", onGroupDeleted);
         return () => {
             socket.off("groupUpdated", onGroupUpdated);
+            socket.off("newGroupMessage", onNewGroupMessage);
             socket.off("groupMembersChanged", onMembersChanged);
             socket.off("groupMemberRemoved", onMemberRemoved);
             socket.off("groupDeleted", onGroupDeleted);
