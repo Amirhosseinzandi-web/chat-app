@@ -7,3 +7,6 @@ NOTES.txt
 
 # local bug reports (never commit)
 bug.txt
+
+# local npm cache (tooling workaround)
+.npm-cache/
