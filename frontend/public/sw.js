@@ -8,7 +8,7 @@ self.addEventListener("push", (event) => {
     let data = {};
     try {
         if (event.data) data = event.data.json();
-    } catch (e) {
+    } catch {
         // undecryptable / unexpected shape - still show a generic notification
         data = {};
     }
@@ -51,7 +51,7 @@ async function showChattyNotification(data) {
     // absolute last resort
     try {
         await self.registration.showNotification(title);
-    } catch (err2) {
+    } catch {
         // permission revoked or SW shutting down - nothing we can do
     }
 }
