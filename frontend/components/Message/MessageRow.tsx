@@ -139,24 +139,24 @@ const MessageRow = ({
 
     return (
         <>
-            {/* Telegram-style row: avatar + name SIDE BY SIDE (always LTR) on
-                the first message of a run, then the bubble. Own messages keep
-                the avatar on the right; received messages on the left. */}
+            {/* Telegram-style row: avatar and name EXACTLY SIDE BY SIDE on
+                one horizontal line (always LTR) at the top of the row, then
+                the bubble below. Own messages keep the avatar on the right;
+                received messages on the left. */}
             <div
                 dir="ltr"
                 className={
-                    "flex gap-2 items-end message-enter " +
-                    (sameRun ? "mt-0.5" : "mt-2.5") +
-                    (isOwn ? " flex-row-reverse" : "") +
+                    "flex flex-col message-enter " +
+                    (sameRun ? "mt-0.5" : "mt-3") +
                     (selected ? " message-selected" : "") +
                     (pressing ? " message-pressing" : "")
                 }
             >
-                {/* avatar: opens the SENDER's profile (never selects / opens the message menu) */}
-                <div className="shrink-0 mb-0.5">
-                    {showSenderRow || isOwn ? (
+                {/* sender header: photo + name on ONE line, exactly beside each other */}
+                {(showSenderRow || isOwn) && (
+                    <div className={"flex items-center gap-2 mb-1 " + (isOwn ? "justify-end" : "justify-start")}>
                         <div
-                            className="size-9 rounded-full overflow-hidden border cursor-pointer hover:opacity-80 transition-opacity"
+                            className="size-8 shrink-0 rounded-full overflow-hidden border cursor-pointer hover:opacity-80 transition-opacity"
                             onClick={(e) => {
                                 e.stopPropagation();
                                 onOpenSenderProfile(message.senderId);
@@ -165,26 +165,20 @@ const MessageRow = ({
                             <img
                                 src={isOwn ? authUser?.profilePic || "/avatar.png" : otherUserPic || "/avatar.png"}
                                 alt="sender avatar"
-                                className="size-9 object-cover"
+                                className="size-8 object-cover"
                             />
                         </div>
-                    ) : (
-                        <div className="size-9" />
-                    )}
-                </div>
+                        <span className="text-xs font-semibold text-base-content/80 whitespace-nowrap">{isOwn ? "You" : (otherUserName || "Friend")}</span>
+                        <time className="text-[11px] opacity-50 shrink-0">
+                            {formatMessageTime(message.createdAt)}
+                            {message.edited && <span className="ml-1">(edited)</span>}
+                        </time>
+                    </div>
+                )}
 
-                {/* name + bubble, stacked; name sits next to the avatar row
-                    (LTR) exactly like Telegram's group/private rows */}
-                <div className="min-w-0 max-w-[78%] sm:max-w-[70%] flex flex-col items-start">
-                    {showSenderRow && (
-                        <div className="flex items-baseline gap-1.5 mb-1 pl-1">
-                            <span className="text-xs font-semibold text-base-content/80 truncate">{otherUserName || "Friend"}</span>
-                            <time className="text-[11px] opacity-50 shrink-0">
-                                {formatMessageTime(message.createdAt)}
-                                {message.edited && <span className="ml-1">(edited)</span>}
-                            </time>
-                        </div>
-                    )}
+                {/* bubble column: aligned under the avatar (received) or the
+                    name (own), never centered */}
+                <div className={"min-w-0 max-w-[78%] sm:max-w-[70%] flex flex-col " + (isOwn ? "self-end" : "self-start") + (sameRun && !isOwn ? " ml-10" : "")}>
 
                 {/* the bubble is the long-press target (Telegram behavior) */}
                 <div

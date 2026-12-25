@@ -267,31 +267,26 @@ const GroupChatPanel = ({ group, onBack }: { group: GroupType; onBack: () => voi
                                 </span>
                             </div>
                         )}
-                        {/* Telegram-style row: avatar + name SIDE BY SIDE, always
-                            LTR, on the first message of a run; then the bubble. */}
-                        <div dir="ltr" className={"flex gap-2 " + (sameRun ? "mt-0.5" : "mt-2.5") + (own ? " flex-row-reverse" : "") + " items-end"}>
-                            <div className="shrink-0 mb-0.5">
-                                {showSender || own ? (
-                                    <div className="size-9 rounded-full overflow-hidden bg-base-300 border">
+                        {/* Telegram-style row: avatar and name EXACTLY SIDE
+                            BY SIDE on one horizontal line (always LTR) at the
+                            top of the row, then the bubble below. */}
+                        <div dir="ltr" className={"flex flex-col " + (sameRun ? "mt-0.5" : "mt-3")}>
+                            {(showSender || own) && (
+                                <div className={"flex items-center gap-2 mb-1 " + (own ? "justify-end" : "justify-start")}>
+                                    <div className="size-8 shrink-0 rounded-full overflow-hidden bg-base-300 border">
                                         {(own ? authUser?.profilePic : m.senderPic) ? (
-                                            <img src={(own ? authUser?.profilePic : m.senderPic) || "/avatar.png"} alt={m.senderName || "sender"} className="size-9 object-cover" />
+                                            <img src={(own ? authUser?.profilePic : m.senderPic) || "/avatar.png"} alt={m.senderName || "sender"} className="size-8 object-cover" />
                                         ) : (
-                                            <span className="flex size-9 items-center justify-center text-xs font-bold text-base-content/70">
+                                            <span className="flex size-8 items-center justify-center text-xs font-bold text-base-content/70">
                                                 {((own ? authUser?.fullName : m.senderName) || "?").trim().charAt(0).toUpperCase()}
                                             </span>
                                         )}
                                     </div>
-                                ) : (
-                                    <div className="size-9" />
-                                )}
-                            </div>
-                            <div className="min-w-0 max-w-[78%] sm:max-w-[70%] flex flex-col items-start">
-                                {showSender && (
-                                    <div className="flex items-baseline gap-1.5 mb-1 pl-1">
-                                        <span className={"text-xs font-semibold " + senderColor(m.senderId)}>{m.senderName || "Unknown"}</span>
-                                        <time className="text-[11px] opacity-50 shrink-0">{formatMessageTime(m.createdAt)}</time>
-                                    </div>
-                                )}
+                                    <span className={"text-xs font-semibold whitespace-nowrap " + (own ? "text-base-content/80" : senderColor(m.senderId))}>{own ? "You" : (m.senderName || "Unknown")}</span>
+                                    <time className="text-[11px] opacity-50 shrink-0">{formatMessageTime(m.createdAt)}</time>
+                                </div>
+                            )}
+                            <div className={"min-w-0 max-w-[78%] sm:max-w-[70%] flex flex-col " + (own ? "self-end" : "self-start") + (sameRun && !own ? " ml-10" : "")}>
                                 <div dir={textDirection(m.text)}
                                     className={"min-w-0 max-w-full rounded-2xl px-3 py-2 shadow-sm " + (own
                                     ? "bg-primary text-primary-content rounded-br-md"
