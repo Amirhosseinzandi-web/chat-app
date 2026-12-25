@@ -1,3 +1,18 @@
+/** Short relative time for a message timestamp ("9:41 PM", "Yesterday", "12 Dec"). */
+export const messageTimeShort = (iso: string | null | undefined): string => {
+    if (!iso) return "";
+    const then = new Date(iso);
+    if (Number.isNaN(then.getTime())) return "";
+    const today = new Date();
+    if (then.toDateString() === today.toDateString()) {
+        return then.toLocaleTimeString("en-GB", { hour: "numeric", minute: "2-digit" });
+    }
+    const yesterday = new Date(today);
+    yesterday.setDate(today.getDate() - 1);
+    if (then.toDateString() === yesterday.toDateString()) return "Yesterday";
+    return then.toLocaleDateString("en-GB", { day: "numeric", month: "short" });
+};
+
 /**
  * Telegram-style "last seen" text.
  * - online -> "online"

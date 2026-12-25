@@ -80,6 +80,11 @@ check("sendMessage 201", sent.status === 201, "status=" + sent.status);
 check("A tab 1 received newMessage", await waitFor(() => a1.__events.some((e) => e.event === "newMessage" && e.args[0]._id === sent.data._id)));
 check("A tab 2 received newMessage (multi-socket fan-out)", await waitFor(() => a2.__events.some((e) => e.event === "newMessage" && e.args[0]._id === sent.data._id)));
 
+// ---- sidebar ordering: most recent conversation first (lastActivity) ----
+const usersAfter = await api("GET", "/api/message/users", tokenFor(A));
+check("users endpoint returns lastActivity", usersAfter.data.some((u) => u._id === B && u.lastActivity), "got=" + JSON.stringify(usersAfter.data.map((u) => [u._id, u.lastActivity])));
+check("users endpoint returns lastMessage preview", usersAfter.data.some((u) => u._id === B && u.lastMessage && u.lastMessage.text === "hi from A"), "got=" + JSON.stringify(usersAfter.data.find((u) => u._id === B)?.lastMessage));
+
 // 2) sender echo: A sends from a1 -> a2 (other device) gets echo, a1 does not duplicate
 // NOTE: the sending tab receives the echo too (same as a fresh fetch would
 // show it); the FRONTEND dedupes by _id, so the bubble appears only once.

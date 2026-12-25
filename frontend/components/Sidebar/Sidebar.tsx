@@ -1,7 +1,7 @@
 "use client";
 
 import { useAuthStore } from "@/store/useAuthStore";
-import { lastSeenText } from "@/lib/lastSeen";
+import { lastSeenText, messageTimeShort } from "@/lib/lastSeen";
 import { useChatStore, type UsersType } from "@/store/useChatStore";
 import { Bookmark, UserPlus, Users, UserRoundPlus } from "lucide-react";
 import FindFriend from "@/components/Friend/FindFriend";
@@ -141,11 +141,16 @@ const { getUsers, users, selectedUser, setSelectedUser, isUsersLoading, unreadCo
                                         {g.lastMessage ? (g.lastMessage.text || "📷 Image") : "tap to open"}
                                     </p>
                                 </div>
-                                {g.unreadCount > 0 && (
-                                    <span className="badge badge-primary badge-sm min-w-5 h-5 shrink-0">
-                                        {g.unreadCount > 99 ? "99+" : g.unreadCount}
-                                    </span>
-                                )}
+                                <div className="flex flex-col items-end gap-1 shrink-0">
+                                    {(g.lastActivity || g.lastMessage) && (
+                                        <span className="text-[11px] text-zinc-500">{messageTimeShort(g.lastActivity || g.lastMessage?.createdAt)}</span>
+                                    )}
+                                    {g.unreadCount > 0 && (
+                                        <span className="badge badge-primary badge-sm min-w-5 h-5 shrink-0">
+                                            {g.unreadCount > 99 ? "99+" : g.unreadCount}
+                                        </span>
+                                    )}
+                                </div>
                             </button>
                             );
                         })}
@@ -210,20 +215,29 @@ const { getUsers, users, selectedUser, setSelectedUser, isUsersLoading, unreadCo
                             )}
                         </div>
 
-                        {/* User info - visible on all screen sizes */}
-                        <div className="text-left min-w-0">
+                        {/* User info - visible on all screen sizes. The
+                            subtitle shows the last message preview (like
+                            Telegram) and the time it arrived on the right. */}
+                        <div className="text-left min-w-0 flex-1">
                             <div className="font-medium truncate">{user.fullName}</div>
-                            <div className="text-sm text-zinc-400">
-                                {lastSeenText(user.lastSeen, onlineUsers.includes(user._id)) || "offline"}
+                            <div className="text-sm text-zinc-400 truncate">
+                                {user.lastMessage
+                                    ? (user.lastMessage.text || "📷 Image")
+                                    : (lastSeenText(user.lastSeen, onlineUsers.includes(user._id)) || "offline")}
+                            </div>
                         </div>
 
-                        {/* Telegram-style unread counter */}
-                        {(unreadCounts[user._id] || 0) > 0 && (
-                            <span className="ml-auto bg-primary text-primary-content text-xs font-semibold
-                                rounded-full min-w-5 h-5 px-1.5 flex items-center justify-center shrink-0">
-                                {unreadCounts[user._id] > 99 ? "99+" : unreadCounts[user._id]}
-                            </span>
-                        )}
+                        <div className="flex flex-col items-end gap-1 shrink-0">
+                            {user.lastActivity && (
+                                <span className="text-[11px] text-zinc-500">{messageTimeShort(user.lastActivity)}</span>
+                            )}
+                            {/* Telegram-style unread counter */}
+                            {(unreadCounts[user._id] || 0) > 0 && (
+                                <span className="bg-primary text-primary-content text-xs font-semibold
+                                    rounded-full min-w-5 h-5 px-1.5 flex items-center justify-center shrink-0">
+                                    {unreadCounts[user._id] > 99 ? "99+" : unreadCounts[user._id]}
+                                </span>
+                            )}
                         </div>
                     </button>
                 ))}

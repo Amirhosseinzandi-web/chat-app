@@ -222,18 +222,41 @@ const model = {
         return docView(doc);
     },
     async aggregate(pipeline) {
-        // minimal support for the two aggregations used by messageController:
-        // $match -> $project -> $unwind -> $match -> $group
+        // minimal support for the aggregations used by messageController:
+        // $match -> $project -> $unwind -> $match -> $group, plus the new
+        // last-activity pipeline ($sort + $group with $cond key + $first)
         let docs = rows();
         for (const stage of pipeline) {
             if (stage.$match) docs = docs.filter((d) => matches(d, stage.$match));
-            else if (stage.$group) {
+            else if (stage.$sort) {
+                const [k, dir] = Object.entries(stage.$sort)[0];
+                docs = [...docs].sort((a, b) => (new Date(a[k]) - new Date(b[k])) * (dir === -1 ? -1 : 1));
+            } else if (stage.$group) {
                 const map = new Map();
-                const keyField = stage.$group._id.replace("$", "");
+                const keySpec = stage.$group._id;
+                const keyOf = (d) => {
+                    if (typeof keySpec === "string") return d[keySpec.replace("$", "")];
+                    if (keySpec && keySpec.$cond) {
+                        // $cond: [ ["$eq", "$field", value], "$thenField", "$elseField" ]
+                        const [cond, thenV, elseV] = keySpec.$cond;
+                        const [field, mine] = [cond[1], cond[2]];
+                        const val = d[String(field).replace("$", "")];
+                        return String(val) === String(mine) ? d[String(thenV).replace("$", "")] : d[String(elseV).replace("$", "")];
+                    }
+                    return d._id;
+                };
                 for (const d of docs) {
-                    const k = String(d[keyField]);
-                    if (!map.has(k)) map.set(k, { _id: d[keyField], count: 0 });
-                    map.get(k).count += 1;
+                    const k = String(keyOf(d));
+                    if (!map.has(k)) {
+                        const out = { _id: keyOf(d) };
+                        for (const [field, acc] of Object.entries(stage.$group)) {
+                            if (field === "_id") continue;
+                            if (acc.$sum === 1) out[field] = 0;
+                            else if (acc.$first === "$$ROOT") out[field] = d;
+                        }
+                        map.set(k, out);
+                    }
+                    if (stage.$group.count && stage.$group.count.$sum === 1) map.get(k).count += 1;
                 }
                 docs = [...map.values()];
             } else if (stage.$unwind) {

@@ -223,13 +223,14 @@ export const useAuthStore = create<AuthStoreType>((set, get) => ({
             // resync the session's stores after a reconnect (deduped by the
             // stores themselves - mergeMessages / idempotent read marking)
             import("@/store/useChatStore").then(({ useChatStore }) => {
-                useChatStore.getState().getUsers();
+                // silent: keep the current UI on screen, merge the fresh data
+                useChatStore.getState().getUsers({ silent: true });
                 useChatStore.getState().fetchUnreadCounts();
                 const sel = useChatStore.getState().selectedUser;
-                if (sel) useChatStore.getState().getMessages(sel._id);
+                if (sel) useChatStore.getState().getMessagesSilent(sel._id);
             }).catch(() => {});
             import("@/store/useGroupStore").then(({ useGroupStore }) => {
-                useGroupStore.getState().fetchGroups();
+                useGroupStore.getState().fetchGroups({ silent: true });
                 // the OPEN group also needs its history refetched - its
                 // panel listens for newGroupMessage but missed the gap
                 const selGroup = useGroupStore.getState().selectedGroup;

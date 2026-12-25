@@ -38,11 +38,15 @@ const CustomLayout: React.FC<React.PropsWithChildren> = ({ children }) => {
                 socket.connect();
                 return; // the reconnect handler in connectSocket does the resync
             }
+            // SILENT resync: merge into what is on screen, never show a
+            // skeleton / blank the chat (the old resync caused a visible
+            // mini-refresh on every tab switch)
             const chat = useChatStore.getState();
-            chat.getUsers();
+            chat.getUsers({ silent: true });
             chat.fetchUnreadCounts();
-            if (chat.selectedUser) chat.getMessages(chat.selectedUser._id);
-            useGroupStore.getState().fetchGroups();
+            if (chat.selectedUser) chat.getMessagesSilent(chat.selectedUser._id);
+            useGroupStore.getState().fetchGroups({ silent: true });
+            useGroupStore.getState().resyncGroup(useGroupStore.getState().selectedGroup?._id || "");
             useFriendStore.getState().fetchNotifications();
         };
         const onVisibility = () => { if (document.visibilityState === "visible") resync(); };

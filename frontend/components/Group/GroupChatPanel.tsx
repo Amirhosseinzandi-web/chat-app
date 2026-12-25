@@ -99,6 +99,9 @@ const GroupChatPanel = ({ group, onBack }: { group: GroupType; onBack: () => voi
         const socket = useAuthStore.getState().socket;
         if (!socket) return;
         const onNewGroupMessage = (msg: GroupMessage & { groupId: string }) => {
+            // ANY group message (even a different group) bumps that group
+            // to the top of the sidebar instantly
+            useGroupStore.getState().bumpGroup(msg.groupId, msg.createdAt || new Date().toISOString());
             if (msg.groupId !== group._id) return;
             // dedupe: the sender already appended their own message locally
             setMessages((prev) =>
@@ -207,6 +210,8 @@ const GroupChatPanel = ({ group, onBack }: { group: GroupType; onBack: () => voi
                 const rest = prev.filter((m) => m._id !== optimisticId);
                 return [...rest, res.data].sort((a, b) => new Date(a.createdAt).getTime() - new Date(b.createdAt).getTime());
             });
+            // my own send bubbles the group to the top instantly
+            useGroupStore.getState().bumpGroup(group._id, res.data.createdAt || new Date().toISOString());
         } catch {
             setMessages((prev) => prev.filter((m) => m._id !== optimisticId));
             toast.error("message failed to send");

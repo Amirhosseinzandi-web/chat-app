@@ -11,6 +11,7 @@ export type GroupType = {
     memberCount: number
     createdAt: string
     lastMessage: { text: string; senderId: string; createdAt: string } | null
+    lastActivity?: string | null
     unreadCount: number
 }
 
@@ -44,7 +45,9 @@ type GroupStoreType = {
     // bumped after a reconnect / tab return so the open GroupChatPanel
     // refetches its history (messages missed while the tab was hidden)
     groupResyncNonce: number
-    fetchGroups: () => Promise<void>
+    fetchGroups: (opts?: { silent?: boolean }) => Promise<void>
+    // optimistic reorder: move a group to the top the moment a message lands
+    bumpGroup: (groupId: string, at: string) => void
     resyncGroup: (groupId: string) => void
     createGroup: (name: string, memberIds: string[]) => Promise<GroupType | null>
     selectGroup: (group: GroupType | null) => void
@@ -63,19 +66,30 @@ export const useGroupStore = create<GroupStoreType>((set, get) => ({
     selectedGroup: null,
     groupInfo: null,
     infoLoading: false,
-    fetchGroups: async () => {
-        set({ isLoading: true });
+    fetchGroups: async (opts?: { silent?: boolean }) => {
+        // silent resync: keep the current list on screen (no skeleton flash)
+        if (!opts?.silent) set({ isLoading: true });
         try {
             const res = await axiosInstance.get("/api/group");
             set({ groups: res.data || [] });
         } catch (error) {
             console.log("error fetching groups:", error);
         } finally {
-            set({ isLoading: false });
+            if (!opts?.silent) set({ isLoading: false });
         }
     },
     groupResyncNonce: 0,
     resyncGroup: () => set((s) => ({ groupResyncNonce: s.groupResyncNonce + 1 })),
+    bumpGroup: (groupId, at) => {
+        set((state) => {
+            const idx = state.groups.findIndex((g) => g._id === groupId);
+            if (idx <= 0) return state;
+            const next = [...state.groups];
+            const [g] = next.splice(idx, 1);
+            next.unshift({ ...g, lastActivity: at, lastMessage: g.lastMessage ? { ...g.lastMessage, createdAt: at } : null });
+            return { groups: next };
+        });
+    },
     createGroup: async (name, memberIds) => {
         try {
             const res = await axiosInstance.post("/api/group", { name, memberIds });

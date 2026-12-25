@@ -51,6 +51,35 @@ export const getUsersForSidebar = async (req, res) => {
             .find({ _id: { $in: connectedIds } })
             .select("_id fullName username email profilePic createdAt lastSeen lastSeenVisibility");
 
+        // last activity per contact: the most recent message in EITHER
+        // direction (drives the Telegram-style "most recent on top" order)
+        const myId = mongoose.Types.ObjectId.createFromHexString(String(loggedInUserId));
+        const lastMsgRows = await messageModel.aggregate([
+            {
+                $match: {
+                    $or: [{ senderId: myId }, { receiverId: myId }],
+                    deletedFor: { $ne: myId },
+                    isGroup: { $ne: true },
+                },
+            },
+            { $sort: { createdAt: -1 } },
+            {
+                $group: {
+                    _id: {
+                        $cond: [{ $eq: ["$senderId", myId] }, "$receiverId", "$senderId"],
+                    },
+                    last: { $first: "$$ROOT" },
+                },
+            },
+        ]);
+        const lastByPeer = new Map();
+        for (const row of lastMsgRows) {
+            lastByPeer.set(String(row._id), {
+                lastActivity: row.last.createdAt,
+                lastMessage: { text: row.last.text || "", senderId: String(row.last.senderId), createdAt: row.last.createdAt },
+            });
+        }
+
         // unread badge per conversation, Telegram-style: messages THEY sent that
         // I have not opened yet. One aggregate, no N+1.
         const unreadRows = await messageModel.aggregate([
@@ -77,14 +106,29 @@ export const getUsersForSidebar = async (req, res) => {
         // recently" label). So gate on BOTH the viewer's and the target's
         // visibility setting.
         const viewerIsNobody = req.user.lastSeenVisibility === "nobody";
-        res.status(200).json(filteredUsers.map((u) => {
+        const enriched = filteredUsers.map((u) => {
             const obj = u.toObject();
             if (viewerIsNobody || obj.lastSeenVisibility === "nobody") {
                 obj.lastSeen = null;
             }
             delete obj.lastSeenVisibility; // not needed by the client
-            return { ...obj, unreadCount: unreadCounts[String(u._id)] || 0 };
-        }));
+            const last = lastByPeer.get(String(u._id));
+            return {
+                ...obj,
+                unreadCount: unreadCounts[String(u._id)] || 0,
+                lastActivity: last?.lastActivity || null,
+                lastMessage: last?.lastMessage || null,
+            };
+        });
+        // Telegram order: most recent conversation first; contacts without
+        // any message sink to the bottom (stable by name then)
+        enriched.sort((a, b) => {
+            const ta = a.lastActivity ? new Date(a.lastActivity).getTime() : 0;
+            const tb = b.lastActivity ? new Date(b.lastActivity).getTime() : 0;
+            if (tb !== ta) return tb - ta;
+            return String(a.fullName).localeCompare(String(b.fullName));
+        });
+        res.status(200).json(enriched);
     } catch (error) {
         console.log(`error in getUsersForSidebar controller, error is ==> ${error}`);
         return res.status(500).json({ message: "server-error" });

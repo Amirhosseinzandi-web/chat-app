@@ -138,8 +138,12 @@ const HomeComponent = () => {
                 useGroupStore.getState().selectGroup(null);
             }
         };
-        // a new group message: refresh the sidebar list (preview + unread badge)
-        const onNewGroupMessage = () => { useGroupStore.getState().fetchGroups(); };
+        // a new group message: move the group to the TOP instantly (like
+        // Telegram), then a silent refetch fixes preview + unread exactly
+        const onNewGroupMessage = (msg: { groupId?: string; createdAt?: string }) => {
+            if (msg.groupId) useGroupStore.getState().bumpGroup(msg.groupId, msg.createdAt || new Date().toISOString());
+            useGroupStore.getState().fetchGroups({ silent: true });
+        };
         // a group was created / you were added: the group appears instantly
         // (full fetch keeps last-message previews exact; the optimistic
         // insert below would do, but a refetch is the single source of truth)

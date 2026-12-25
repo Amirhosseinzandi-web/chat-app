@@ -16,6 +16,10 @@ export type UsersType = {
     unreadCount?: number
     // Telegram-style last seen (null when hidden by privacy)
     lastSeen?: string | null
+    // last activity of this conversation (drives sidebar ordering: most
+    // recent chat on top, like Telegram)
+    lastActivity?: string | null
+    lastMessage?: { text: string; senderId: string; createdAt: string } | null
 }
 
 export type MessagesType = {
@@ -50,8 +54,12 @@ type ChatStoreType = {
     isMessagesLoading: boolean
     isSendingMessage: boolean
 
-    getUsers: () => Promise<void>
-    getMessages: (userId: string) => Promise<void>
+    getUsers: (opts?: { silent?: boolean }) => Promise<void>
+    getMessages: (userId: string, opts?: { silent?: boolean }) => Promise<void>
+    getMessagesSilent: (userId: string) => Promise<void>
+    // optimistic reorder: move a conversation to the top instantly, without
+    // waiting for a refetch (Telegram moves it the moment a message lands)
+    bumpUser: (userId: string, at: string) => void
     setSelectedUser: (selectedUser: null | UsersType) => void
     subscribeToNewMessages: () => void
     unsubscribeFromNewMessages: () => void
@@ -110,8 +118,25 @@ export const useChatStore = create<ChatStoreType>((set, get) => ({
 
 
 
-    getUsers: async () => {
-        set({ isUsersLoading: true })
+    bumpUser: (userId, at) => {
+        set((state) => {
+            const idx = state.users.findIndex((u) => u._id === userId);
+            if (idx <= 0) return state;
+            const next = [...state.users];
+            const [u] = next.splice(idx, 1);
+            next.unshift({ ...u, lastActivity: at });
+            return { users: next };
+        });
+    },
+    getMessagesSilent: async (userId: string) => {
+        // in-flight guard: two resyncs must never refetch the same conversation
+        if (get().isMessagesLoading) return;
+        await get().getMessages(userId, { silent: true });
+    },
+    getUsers: async (opts) => {
+        // silent resync (tab return / reconnect): keep the current list on
+        // screen - no skeleton flash, no flicker
+        if (!opts?.silent) set({ isUsersLoading: true })
         try {
             const res = await axiosInstance.get("/api/message/users");
             set({ users: res.data })
@@ -119,11 +144,13 @@ export const useChatStore = create<ChatStoreType>((set, get) => ({
             console.log("error in use chat store , get users , error is ==> ", error);
         }
         finally {
-            set({ isUsersLoading: false })
+            if (!opts?.silent) set({ isUsersLoading: false })
         }
     },
-    getMessages: async (userId: string) => {
-        set({ isMessagesLoading: true })
+    getMessages: async (userId: string, opts?: { silent?: boolean }) => {
+        // silent resync: merge into the existing list, never show the
+        // skeleton (a refetch would otherwise blank the whole chat)
+        if (!opts?.silent) set({ isMessagesLoading: true })
         try {
             const res = await axiosInstance.get(`/api/message/${userId}`);
             // merge instead of replace so messages arriving during the fetch are not lost
@@ -134,10 +161,10 @@ export const useChatStore = create<ChatStoreType>((set, get) => ({
         }
         catch (error) {
             console.log("error in use chat store , get messages , error is ==> ", error);
-            toast.error("something went wrong");
+            if (!opts?.silent) toast.error("something went wrong");
         }
         finally {
-            set({ isMessagesLoading: false })
+            if (!opts?.silent) set({ isMessagesLoading: false })
         }
     },
     sendMessage: async (messageData) => {
@@ -162,6 +189,14 @@ export const useChatStore = create<ChatStoreType>((set, get) => ({
             // swap the placeholder for the real server message (same order)
             set((state) => ({
                 messages: mergeMessages(state.messages.filter((m) => m._id !== optimistic._id), [res.data]),
+            }));
+            // my own send also bubbles the conversation to the top instantly,
+            // with the preview text updated right away
+            get().bumpUser(selectedUser._id, res.data.createdAt || new Date().toISOString());
+            set((state) => ({
+                users: state.users.map((u) => u._id === selectedUser._id
+                    ? { ...u, lastActivity: res.data.createdAt || new Date().toISOString(), lastMessage: { text: res.data.text || "", senderId: authUser._id, createdAt: res.data.createdAt || new Date().toISOString() } }
+                    : u),
             }));
         } catch {
             set((state) => ({ messages: state.messages.filter((m) => m._id !== optimistic._id) }));
@@ -200,6 +235,9 @@ export const useChatStore = create<ChatStoreType>((set, get) => ({
             // server echo of MY OWN send to this tab (multi-device sync):
             // merge only if this chat is open and the bubble is missing
             if (newMessage.echo && authUser && senderId === authUser._id) {
+                // my own message on another device -> bump the conversation
+                // to the top of the sidebar instantly (Telegram behavior)
+                get().bumpUser(String(newMessage.receiverId), newMessage.createdAt);
                 if (selectedUser && String(newMessage.receiverId) === selectedUser._id) {
                     set((state) => ({ messages: mergeMessages(state.messages, [newMessage]) }));
                 }
@@ -209,11 +247,21 @@ export const useChatStore = create<ChatStoreType>((set, get) => ({
                 // this conversation is OPEN -> the server marks it read on the
                 // next getMessages; merge the bubble immediately (req. 8/9)
                 set((state) => ({ messages: mergeMessages(state.messages, [newMessage]) }));
+                get().bumpUser(senderId, newMessage.createdAt);
                 return;
             }
-            // conversation closed -> raise their badge (my own messages never
-            // reach this client as "newMessage", so req. 5 holds)
+            // conversation closed -> raise their badge AND move them to the
+            // top instantly (my own messages never reach this client as
+            // "newMessage", so req. 5 holds)
             get().applyIncomingUnread(senderId);
+            get().bumpUser(senderId, newMessage.createdAt);
+            // live preview in the sidebar row: keep the last-message text
+            // fresh without a refetch
+            set((state) => ({
+                users: state.users.map((u) => u._id === senderId
+                    ? { ...u, lastActivity: newMessage.createdAt, lastMessage: { text: newMessage.text || "", senderId, createdAt: newMessage.createdAt } }
+                    : u),
+            }));
         };
         socket.on("newMessage", handleNewMessage);
 

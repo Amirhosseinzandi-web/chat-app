@@ -108,10 +108,19 @@ export const getMyGroups = async (req, res) => {
                 avatar: g.avatar,
                 memberCount: g.members.length,
                 createdAt: g.createdAt,
+                lastActivity: last ? last.createdAt : null,
                 lastMessage: last ? { text: last.text, senderId: last.senderId, createdAt: last.createdAt } : null,
                 unreadCount: unread,
             };
         }));
+        // Telegram order: most recent activity first; groups with no
+        // messages yet sink to the bottom (by creation date)
+        enriched.sort((a, b) => {
+            const ta = a.lastActivity ? new Date(a.lastActivity).getTime() : 0;
+            const tb = b.lastActivity ? new Date(b.lastActivity).getTime() : 0;
+            if (tb !== ta) return tb - ta;
+            return new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime();
+        });
         res.status(200).json(enriched);
     } catch (err) {
         console.log("error in getMyGroups, error is ==> " + err.message);
