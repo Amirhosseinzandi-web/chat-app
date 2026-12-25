@@ -26,6 +26,7 @@ type GroupMessage = {
     createdAt: string
     forwardedFromName?: string | null
     readBy?: string[]
+    pending?: boolean
 }
 
 // Telegram-style per-sender accent colors: the same person always gets the
@@ -180,16 +181,34 @@ const GroupChatPanel = ({ group, onBack }: { group: GroupType; onBack: () => voi
     const send = async () => {
         const t = text.trim();
         if ((!t && !imagePreview) || sending) return;
+        // OPTIMISTIC: show the bubble instantly (like Telegram), clear the
+        // composer immediately, and swap in the server copy when it lands.
+        const optimisticId = "pending-" + Math.random().toString(36).slice(2) + Date.now().toString(36);
+        const optimistic: GroupMessage = {
+            _id: optimisticId,
+            senderId: authUser?._id || "",
+            senderName: authUser?.fullName || "You",
+            senderPic: authUser?.profilePic || "",
+            text: t,
+            image: imagePreview || "",
+            createdAt: new Date().toISOString(),
+            pending: true,
+        };
+        setMessages((prev) => [...prev, optimistic]);
+        setText("");
+        setImagePreview(null);
         setSending(true);
         try {
             const body: Record<string, string> = {};
             if (t) body.text = t;
             if (imagePreview) body.imageUrl = imagePreview;
             const res = await axiosInstance.post("/api/group/" + group._id + "/send", body);
-            setMessages((prev) => [...prev, res.data]);
-            setText("");
-            setImagePreview(null);
+            setMessages((prev) => {
+                const rest = prev.filter((m) => m._id !== optimisticId);
+                return [...rest, res.data].sort((a, b) => new Date(a.createdAt).getTime() - new Date(b.createdAt).getTime());
+            });
         } catch {
+            setMessages((prev) => prev.filter((m) => m._id !== optimisticId));
             toast.error("message failed to send");
         } finally {
             setSending(false);
@@ -243,30 +262,35 @@ const GroupChatPanel = ({ group, onBack }: { group: GroupType; onBack: () => voi
                                 </span>
                             </div>
                         )}
-                        <div className={"flex gap-2 " + (sameRun ? "mt-0.5" : "mt-2.5") + (own ? " flex-row-reverse" : "") + " items-end"}>
-                            {/* sender avatar: only at the start of a run (received) */}
-                            {!own && (
-                                <div className="size-8 shrink-0 mb-0.5 overflow-hidden rounded-full bg-base-300">
-                                    {showSender && (m.senderPic ? (
-                                        <img src={m.senderPic} alt={m.senderName || "sender"} className="size-8 object-cover" />
-                                    ) : (
-                                        <span className="flex size-8 items-center justify-center text-xs font-bold text-base-content/70">
-                                            {(m.senderName || "?").trim().charAt(0).toUpperCase()}
-                                        </span>
-                                    ))}
-                                </div>
-                            )}
-                            <div dir={textDirection(m.text)}
-                                className={"min-w-0 max-w-[78%] sm:max-w-[70%] rounded-2xl px-3 py-2 shadow-sm " + (own
-                                ? "bg-primary text-primary-content rounded-br-md"
-                                : "bg-base-100 rounded-bl-md") + (textDirection(m.text) === "rtl" ? " text-right" : "")}> 
-                                {/* colored sender name - the key Telegram cue that
-                                    tells you WHICH member wrote this */}
+                        {/* Telegram-style row: avatar + name SIDE BY SIDE, always
+                            LTR, on the first message of a run; then the bubble. */}
+                        <div dir="ltr" className={"flex gap-2 " + (sameRun ? "mt-0.5" : "mt-2.5") + (own ? " flex-row-reverse" : "") + " items-end"}>
+                            <div className="shrink-0 mb-0.5">
+                                {showSender || own ? (
+                                    <div className="size-9 rounded-full overflow-hidden bg-base-300 border">
+                                        {(own ? authUser?.profilePic : m.senderPic) ? (
+                                            <img src={(own ? authUser?.profilePic : m.senderPic) || "/avatar.png"} alt={m.senderName || "sender"} className="size-9 object-cover" />
+                                        ) : (
+                                            <span className="flex size-9 items-center justify-center text-xs font-bold text-base-content/70">
+                                                {((own ? authUser?.fullName : m.senderName) || "?").trim().charAt(0).toUpperCase()}
+                                            </span>
+                                        )}
+                                    </div>
+                                ) : (
+                                    <div className="size-9" />
+                                )}
+                            </div>
+                            <div className="min-w-0 max-w-[78%] sm:max-w-[70%] flex flex-col items-start">
                                 {showSender && (
-                                    <div className={"text-xs font-semibold mb-0.5 " + senderColor(m.senderId)}>
-                                        {m.senderName || "Unknown"}
+                                    <div className="flex items-baseline gap-1.5 mb-1 pl-1">
+                                        <span className={"text-xs font-semibold " + senderColor(m.senderId)}>{m.senderName || "Unknown"}</span>
+                                        <time className="text-[11px] opacity-50 shrink-0">{formatMessageTime(m.createdAt)}</time>
                                     </div>
                                 )}
+                                <div dir={textDirection(m.text)}
+                                    className={"min-w-0 max-w-full rounded-2xl px-3 py-2 shadow-sm " + (own
+                                    ? "bg-primary text-primary-content rounded-br-md"
+                                    : "bg-base-100 rounded-bl-md") + (textDirection(m.text) === "rtl" ? " text-right" : "")}> 
                                 {m.forwardedFromName && (
                                     <div className="text-[11px] opacity-70 italic mb-1">Forwarded from {m.forwardedFromName}</div>
                                 )}
@@ -284,7 +308,8 @@ const GroupChatPanel = ({ group, onBack }: { group: GroupType; onBack: () => voi
                                 {m.text && <p className="whitespace-pre-wrap break-words">{m.text}</p>}
                                 <div dir="ltr" className={"text-[10px] opacity-60 mt-1 flex items-center gap-1 " + (own ? "justify-end" : "justify-start")}>
                                     {formatMessageTime(m.createdAt)}
-                                    {own && (m.readBy && m.readBy.length > 1 ? <span aria-label="Seen">✓✓</span> : <span aria-label="Sent">✓</span>)}
+                                    {own && (m.pending ? <span aria-label="Sending">…</span> : m.readBy && m.readBy.length > 1 ? <span aria-label="Seen">✓✓</span> : <span aria-label="Sent">✓</span>)}
+                                </div>
                                 </div>
                             </div>
                         </div>

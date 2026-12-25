@@ -174,12 +174,15 @@ export const sendMessage = async (req, res) => {
         if (!mongoose.Types.ObjectId.isValid(receiverId)) {
             return res.status(400).json({ message: "invalid receiver id" });
         }
-        const receiver = await userModel.findById(receiverId).select("_id notificationsEnabled mutedChats");
+        // parallelize the independent lookups (receiver + connection check)
+        const [receiver, allowed] = await Promise.all([
+            userModel.findById(receiverId).select("_id notificationsEnabled mutedChats"),
+            areConnected(senderId, receiverId),
+        ]);
         if (!receiver) {
             return res.status(404).json({ message: "receiver not found" });
         }
         // nobody can message a stranger: a connection request must be accepted first
-        const allowed = await areConnected(senderId, receiverId);
         if (!allowed) {
             return res.status(403).json({ message: "not-connected" });
         }
@@ -242,19 +245,19 @@ export const sendMessage = async (req, res) => {
         // Receiver: EVERY live tab/device. Sender: every OTHER device (the
         // tab that sent it already appended the bubble locally).
         const receiverSocketids = getUserSocketIds(receiverId);
+        // unreadCount is an OPTIMIZATION for the badge - compute it WITHOUT
+        // blocking the emit (the old code awaited countDocuments first, which
+        // delayed delivery by a full DB round-trip on every message)
         if (receiverSocketids.length > 0) {
-            // receiver is online -> real-time socket delivery.
-            // unreadCount rides along so the badge updates instantly:
-            // every doc of MINE that they have not read yet, including this one.
-            // readBy must not contain the RECEIVER (they have not read it yet)
-            const receiverUnread = await messageModel.countDocuments({
+            const payload = { ...newMessage.toObject() };
+            for (const sid of receiverSocketids) io.to(sid).emit("newMessage", payload);
+            messageModel.countDocuments({
                 senderId: senderId,
                 receiverId: receiverId,
                 readBy: { $ne: receiver._id },
-            });
-            for (const sid of receiverSocketids) {
-                io.to(sid).emit("newMessage", { ...newMessage.toObject(), unreadCount: receiverUnread })
-            }
+            }).then((receiverUnread) => {
+                for (const sid of receiverSocketids) io.to(sid).emit("unreadBadge", { peerId: String(senderId), unreadCount: receiverUnread });
+            }).catch(() => {});
         } else {
             // receiver is OFFLINE -> web push notification to all their devices
             // (honors app-level and per-chat mute; fire-and-forget)

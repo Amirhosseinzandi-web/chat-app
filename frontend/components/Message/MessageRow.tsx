@@ -30,6 +30,11 @@ type Props = {
     onImageClick: (m: MessagesType) => void;
     /** profile picture of the other side of this 1:1 chat (for received bubbles) */
     otherUserPic: string;
+    /** display name of the other side (shown next to the avatar, LTR) */
+    otherUserName?: string;
+    /** previous message - used to group consecutive messages from the same
+     *  sender (avatar + name only on the first of a run, like Telegram) */
+    prevMessage?: Msg | null;
     /** full message list (to resolve the reply quote) */
     allMessages: Msg[];
     /** one of the last 3 messages -> menu opens to the middle, above the pointer */
@@ -61,7 +66,7 @@ const MenuItem = ({ icon: Icon, label, danger, onClick }: MenuItemProps) => (
 const MessageRow = ({
     message, selected, selecting,
     onToggleSelect, onOpenSenderProfile, onDelete, onForward, onBubbleClick, onImageClick,
-    otherUserPic, allMessages, nearBottom,
+    otherUserPic, otherUserName, prevMessage, allMessages, nearBottom,
 }: Props) => {
     const { authUser } = useAuthStore();
     const { setReplyingTo, setEditing } = useComposerStore();
@@ -73,6 +78,10 @@ const MessageRow = ({
     const openedAtRef = useRef(0);
 
     const isOwn = message.senderId === authUser?._id;
+    // Telegram grouping: consecutive messages from the same sender collapse -
+    // avatar + name only on the first of a run, tighter spacing on the rest.
+    const sameRun = !!prevMessage && prevMessage.senderId === message.senderId && !prevMessage.pending;
+    const showSenderRow = !sameRun && !isOwn;
 
     const openMenu = (pos: Pos) => {
         // in select mode a long press adds/removes instead of opening the menu
@@ -130,40 +139,52 @@ const MessageRow = ({
 
     return (
         <>
+            {/* Telegram-style row: avatar + name SIDE BY SIDE (always LTR) on
+                the first message of a run, then the bubble. Own messages keep
+                the avatar on the right; received messages on the left. */}
             <div
+                dir="ltr"
                 className={
-                    "chat message-enter " +
-                    (isOwn ? "chat-end" : "chat-start") +
+                    "flex gap-2 items-end message-enter " +
+                    (sameRun ? "mt-0.5" : "mt-2.5") +
+                    (isOwn ? " flex-row-reverse" : "") +
                     (selected ? " message-selected" : "") +
                     (pressing ? " message-pressing" : "")
                 }
             >
                 {/* avatar: opens the SENDER's profile (never selects / opens the message menu) */}
-                <div className="chat-image avatar">
-                    <div
-                        className="size-9 rounded-full border cursor-pointer hover:opacity-80 transition-opacity"
-                        onClick={(e) => {
-                            e.stopPropagation();
-                            onOpenSenderProfile(message.senderId);
-                        }}
-                    >
-                        <img
-                            src={
-                                isOwn
-                                    ? authUser?.profilePic || "/avatar.png"
-                                    : otherUserPic || "/avatar.png"
-                            }
-                            alt="sender avatar"
-                        />
-                    </div>
+                <div className="shrink-0 mb-0.5">
+                    {showSenderRow || isOwn ? (
+                        <div
+                            className="size-9 rounded-full overflow-hidden border cursor-pointer hover:opacity-80 transition-opacity"
+                            onClick={(e) => {
+                                e.stopPropagation();
+                                onOpenSenderProfile(message.senderId);
+                            }}
+                        >
+                            <img
+                                src={isOwn ? authUser?.profilePic || "/avatar.png" : otherUserPic || "/avatar.png"}
+                                alt="sender avatar"
+                                className="size-9 object-cover"
+                            />
+                        </div>
+                    ) : (
+                        <div className="size-9" />
+                    )}
                 </div>
 
-                <div className="chat-header mb-1">
-                    <time className="text-xs opacity-50 ml-1">
-                        {formatMessageTime(message.createdAt)}
-                        {message.edited && <span className="ml-1">(edited)</span>}
-                    </time>
-                </div>
+                {/* name + bubble, stacked; name sits next to the avatar row
+                    (LTR) exactly like Telegram's group/private rows */}
+                <div className="min-w-0 max-w-[78%] sm:max-w-[70%] flex flex-col items-start">
+                    {showSenderRow && (
+                        <div className="flex items-baseline gap-1.5 mb-1 pl-1">
+                            <span className="text-xs font-semibold text-base-content/80 truncate">{otherUserName || "Friend"}</span>
+                            <time className="text-[11px] opacity-50 shrink-0">
+                                {formatMessageTime(message.createdAt)}
+                                {message.edited && <span className="ml-1">(edited)</span>}
+                            </time>
+                        </div>
+                    )}
 
                 {/* the bubble is the long-press target (Telegram behavior) */}
                 <div
@@ -229,14 +250,18 @@ const MessageRow = ({
                     )}
                     {message.text && <p className="whitespace-pre-wrap break-words">{message.text}</p>}
                     {isOwn && (
-                        <div className="flex items-center gap-0.5 mt-0.5 -mb-1" dir="ltr" style={{ justifyContent: textDirection(message.text) === "rtl" ? "flex-start" : "flex-end" }}>
-                            {message.readBy && message.readBy.length > 0 ? (
+                        <div className="flex items-center gap-1 mt-0.5 -mb-1" dir="ltr" style={{ justifyContent: textDirection(message.text) === "rtl" ? "flex-start" : "flex-end" }}>
+                            <time className="text-[10px] opacity-60">{formatMessageTime(message.createdAt)}</time>
+                            {message.pending ? (
+                                <span className="text-[10px] opacity-60" aria-label="Sending">…</span>
+                            ) : message.readBy && message.readBy.length > 0 ? (
                                 <CheckCheck className="size-3.5 text-primary-content" aria-label="Read" />
                             ) : (
                                 <Check className="size-3.5 text-primary-content opacity-60" aria-label="Sent" />
                             )}
                         </div>
                     )}
+                </div>
                 </div>
             </div>
 

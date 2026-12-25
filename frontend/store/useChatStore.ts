@@ -32,6 +32,8 @@ export type MessagesType = {
     forwardedFromName?: string | null
     // who has read this message (drives the double-tick read receipt)
     readBy?: string[]
+    // optimistic placeholder: shown instantly, replaced by the server copy
+    pending?: boolean
 }
 
 
@@ -139,16 +141,33 @@ export const useChatStore = create<ChatStoreType>((set, get) => ({
         }
     },
     sendMessage: async (messageData) => {
-        set({ isSendingMessage: true })
-        const { selectedUser, messages } = get()
+        const { selectedUser, authUser } = { selectedUser: get().selectedUser, authUser: useAuthStore.getState().authUser };
+        if (!selectedUser || !authUser) return;
+        // OPTIMISTIC: the bubble appears INSTANTLY (like Telegram), before
+        // the network round-trip. The server copy replaces it by _id merge;
+        // on failure the placeholder is rolled back.
+        const optimistic: MessagesType = {
+            _id: "pending-" + Math.random().toString(36).slice(2) + Date.now().toString(36),
+            senderId: authUser._id,
+            receiverId: selectedUser._id,
+            text: typeof messageData.text === "string" ? messageData.text : "",
+            image: typeof messageData.imageUrl === "string" ? messageData.imageUrl : "",
+            createdAt: new Date().toISOString(),
+            replyTo: typeof messageData.replyTo === "string" ? messageData.replyTo : null,
+            pending: true,
+        };
+        set((state) => ({ messages: [...state.messages, optimistic], isSendingMessage: true }));
         try {
-            const res = await axiosInstance.post(`/api/message/send/${selectedUser?._id}`, messageData);
-            set({ messages: mergeMessages(messages, [res.data]) })
+            const res = await axiosInstance.post(`/api/message/send/${selectedUser._id}`, messageData);
+            // swap the placeholder for the real server message (same order)
+            set((state) => ({
+                messages: mergeMessages(state.messages.filter((m) => m._id !== optimistic._id), [res.data]),
+            }));
         } catch {
+            set((state) => ({ messages: state.messages.filter((m) => m._id !== optimistic._id) }));
             toast.error("something went wrong");
-        }
-        finally {
-            set({ isSendingMessage: false })
+        } finally {
+            set({ isSendingMessage: false });
         }
     },
     subscribeToNewMessages: () => {
@@ -168,6 +187,7 @@ export const useChatStore = create<ChatStoreType>((set, get) => ({
         socket.off("messageDeleted");
         socket.off("conversationCleared");
         socket.off("connectionChanged");
+        socket.off("unreadBadge");
 
         // dedupe guard: drop a re-delivered echo of a message we already have
         // (the sending tab appended it from the HTTP response already)
@@ -251,6 +271,12 @@ export const useChatStore = create<ChatStoreType>((set, get) => ({
             get().getUsers();
             get().fetchUnreadCounts();
         });
+
+        // exact unread badge for a conversation, sent right after a message
+        // so the sidebar number is precise without a full refetch
+        socket.on("unreadBadge", (data: { peerId: string; unreadCount: number }) => {
+            set((state) => ({ unreadCounts: { ...state.unreadCounts, [data.peerId]: data.unreadCount } }));
+        });
     },
 
 
@@ -264,6 +290,7 @@ export const useChatStore = create<ChatStoreType>((set, get) => ({
         socket.off("messageDeleted");
         socket.off("conversationCleared");
         socket.off("connectionChanged");
+        socket.off("unreadBadge");
     },
 
     setSelectedUser: (selectedUser) => set({ selectedUser, messages: [] }),

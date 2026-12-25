@@ -17,7 +17,7 @@ const MessageInput = () => {
     const textRef = useRef<HTMLTextAreaElement | null>(null);
 
 
-    const { sendMessage, editMessage, isMessagesLoading, isSendingMessage, selectedUser } = useChatStore();
+    const { sendMessage, editMessage, isMessagesLoading, selectedUser } = useChatStore();
     const { replyingTo, editing, closeComposer } = useComposerStore();
 
 
@@ -142,26 +142,32 @@ const MessageInput = () => {
 
         if (!text.trim() && !imagePreview) return;
 
+        // clear the composer INSTANTLY (optimistic): the bubble is already
+        // on screen, so the user can type the next message while the
+        // request is still in flight - no waiting for the network.
+        const sentText = text;
+        const sentImage = imagePreview;
+        const sentReply = replyingTo;
+        setText("");
+        setImagePreview(null);
+        closeComposer();
+        if (fileInputRef.current) fileInputRef.current.value = "";
+        textRef.current?.focus();
         try {
             await sendMessage({
-                text: text.trim(),
-                imageUrl: imagePreview,
-                replyTo: replyingTo?._id || undefined,
+                text: sentText.trim(),
+                imageUrl: sentImage,
+                replyTo: sentReply?._id || undefined,
             });
-            // clear form
-            setText("");
-            setImagePreview(null);
-            closeComposer();
-            if (fileInputRef.current) fileInputRef.current.value = "";
-            // put the caret back in the box (user-initiated, keyboard already up)
-            textRef.current?.focus();
         } catch (err) {
             console.log("error in send message in message input component, error is ==> ", err);
         }
     }
 
 
-    const canSend = (!!text.trim() || !!imagePreview) && !isSendingMessage && !isMessagesLoading && !imgBusy;
+    // sending is optimistic now, so the button stays usable while a previous
+    // message is still in flight (messages queue in order)
+    const canSend = (!!text.trim() || !!imagePreview) && !isMessagesLoading && !imgBusy;
 
 
     return (

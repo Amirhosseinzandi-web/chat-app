@@ -191,16 +191,20 @@ export const sendGroupMessage = async (req, res) => {
             const origSender = await userModel.findById(forwardedFromId).select("fullName");
             forwardedFromName = origSender?.fullName || "Unknown";
         }
-        const newMessage = await messageModel.create({
-            senderId: me,
-            receiverId: id,
-            isGroup: true,
-            text,
-            image: imageUrl,
-            forwardedFrom: forwardedFromId,
-            forwardedFromName,
-        });
-        const senderDoc = await userModel.findById(me).select("fullName profilePic");
+        // fetch the sender identity IN PARALLEL with the insert: the
+        // response + socket fan-out no longer wait on a second DB round-trip
+        const [newMessage, senderDoc] = await Promise.all([
+            messageModel.create({
+                senderId: me,
+                receiverId: id,
+                isGroup: true,
+                text,
+                image: imageUrl,
+                forwardedFrom: forwardedFromId,
+                forwardedFromName,
+            }),
+            userModel.findById(me).select("fullName profilePic"),
+        ]);
         const payload = {
             ...newMessage.toObject(),
             groupId: id,
