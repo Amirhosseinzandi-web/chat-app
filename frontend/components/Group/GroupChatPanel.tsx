@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { type GroupType } from "@/store/useGroupStore";
+import { useGroupStore, type GroupType } from "@/store/useGroupStore";
 import { useAuthStore } from "@/store/useAuthStore";
 import { axiosInstance } from "@/lib/axios";
 import { ArrowLeft, Image as ImageIcon, Loader2, Send, Users } from "lucide-react";
@@ -16,6 +16,10 @@ import { computeSeparators, dayLabel, dayKey } from "@/lib/dateSeparators";
 type GroupMessage = {
     _id: string
     senderId: string
+    // sender identity (enriched by the backend) so every bubble shows
+    // WHO wrote it - the group chat was anonymous before
+    senderName?: string | null
+    senderPic?: string | null
     text: string
     image: string
     createdAt: string
@@ -23,8 +27,21 @@ type GroupMessage = {
     readBy?: string[]
 }
 
+// Telegram-style per-sender accent colors: the same person always gets the
+// same color in every group, so names are scannable at a glance.
+const SENDER_COLORS = [
+    "text-sky-500", "text-violet-500", "text-rose-500", "text-amber-600",
+    "text-emerald-600", "text-orange-500", "text-teal-600", "text-fuchsia-600",
+];
+const senderColor = (senderId: string): string => {
+    let h = 0;
+    for (let i = 0; i < senderId.length; i++) h = (h * 31 + senderId.charCodeAt(i)) >>> 0;
+    return SENDER_COLORS[h % SENDER_COLORS.length];
+};
+
 const GroupChatPanel = ({ group, onBack }: { group: GroupType; onBack: () => void }) => {
     const { authUser } = useAuthStore();
+    const { groupResyncNonce } = useGroupStore();
     const [messages, setMessages] = useState<GroupMessage[]>([]);
     const [text, setText] = useState("");
     const [sending, setSending] = useState(false);
@@ -47,13 +64,33 @@ const GroupChatPanel = ({ group, onBack }: { group: GroupType; onBack: () => voi
     useEffect(() => {
         let alive = true;
         axiosInstance.get("/api/group/" + group._id + "/messages")
-            .then((res) => { if (alive) { setMessages(res.data.messages || []); setLoading(false); } })
+            .then((res) => {
+                if (!alive) return;
+                // MERGE instead of replace: a message that arrived live while
+                // this fetch was in flight must not be wiped out (the old
+                // replace dropped it until the next refresh)
+                setMessages((prev) => {
+                    const byId = new Map<string, GroupMessage>();
+                    for (const m of [...(res.data.messages || []), ...prev]) byId.set(m._id, m);
+                    return [...byId.values()].sort((a, b) => new Date(a.createdAt).getTime() - new Date(b.createdAt).getTime());
+                });
+                setLoading(false);
+            })
             .catch(() => { if (alive) { setLoading(false); toast.error("could not load group messages"); } });
         return () => { alive = false; };
-    }, [group._id]);
+    }, [group._id, groupResyncNonce]);
 
+    // scroll to the newest message only when the user is already near the
+    // bottom (or the list just loaded) - never yank them away from older
+    // history they are reading
+    const scrollRef = useRef<HTMLDivElement | null>(null);
     useEffect(() => {
-        bottomRef.current?.scrollIntoView({ behavior: "smooth" });
+        const el = scrollRef.current;
+        if (!el) return;
+        const nearBottom = el.scrollHeight - el.scrollTop - el.clientHeight < 120;
+        if (nearBottom || messages.length <= 1) {
+            bottomRef.current?.scrollIntoView({ behavior: "smooth" });
+        }
     }, [messages]);
 
     useEffect(() => {
@@ -186,23 +223,48 @@ const GroupChatPanel = ({ group, onBack }: { group: GroupType; onBack: () => voi
             {loading ? (
                 <MessageSkeleton />
             ) : (
-            <div className="flex-1 overflow-y-auto px-2 py-2 sm:px-3 space-y-2">
+            <div ref={scrollRef} className="flex-1 overflow-y-auto px-2 py-2 sm:px-3">
                 {messages.map((m, idx) => {
                     const own = m.senderId === authUser?._id;
                     const showDate = computeSeparators(messages)[idx];
+                    // Telegram-style grouping: consecutive messages from the
+                    // same sender collapse - avatar + name only on the first
+                    // of a run, tighter spacing between the rest.
+                    const prev = messages[idx - 1];
+                    const sameRun = !!prev && prev.senderId === m.senderId && !computeSeparators(messages)[idx];
+                    const showSender = !own && !sameRun;
                     return (
                         <Fragment key={m._id}>
                         {showDate && (
-                            <div className="flex items-center justify-center py-1">
+                            <div className="flex items-center justify-center py-2">
                                 <span className="text-[11px] font-medium text-base-content/50 bg-base-300/70 rounded-full px-3 py-0.5">
                                     {dayLabel(dayKey(m.createdAt))}
                                 </span>
                             </div>
                         )}
-                        <div className={own ? "chat chat-end" : "chat chat-start"}>
-                            <div className={own
-                                ? "chat-bubble max-w-[75%] rounded-2xl bg-primary text-primary-content rounded-br-md"
-                                : "chat-bubble max-w-[75%] rounded-2xl bg-base-100 rounded-bl-md"}>
+                        <div className={"flex gap-2 " + (sameRun ? "mt-0.5" : "mt-2.5") + (own ? " flex-row-reverse" : "") + " items-end"}>
+                            {/* sender avatar: only at the start of a run (received) */}
+                            {!own && (
+                                <div className="size-8 shrink-0 mb-0.5 overflow-hidden rounded-full bg-base-300">
+                                    {showSender && (m.senderPic ? (
+                                        <img src={m.senderPic} alt={m.senderName || "sender"} className="size-8 object-cover" />
+                                    ) : (
+                                        <span className="flex size-8 items-center justify-center text-xs font-bold text-base-content/70">
+                                            {(m.senderName || "?").trim().charAt(0).toUpperCase()}
+                                        </span>
+                                    ))}
+                                </div>
+                            )}
+                            <div className={"min-w-0 max-w-[78%] sm:max-w-[70%] rounded-2xl px-3 py-2 shadow-sm " + (own
+                                ? "bg-primary text-primary-content rounded-br-md"
+                                : "bg-base-100 rounded-bl-md")}>
+                                {/* colored sender name - the key Telegram cue that
+                                    tells you WHICH member wrote this */}
+                                {showSender && (
+                                    <div className={"text-xs font-semibold mb-0.5 " + senderColor(m.senderId)}>
+                                        {m.senderName || "Unknown"}
+                                    </div>
+                                )}
                                 {m.forwardedFromName && (
                                     <div className="text-[11px] opacity-70 italic mb-1">Forwarded from {m.forwardedFromName}</div>
                                 )}
@@ -218,7 +280,10 @@ const GroupChatPanel = ({ group, onBack }: { group: GroupType; onBack: () => voi
                                     </div>
                                 )}
                                 {m.text && <p className="whitespace-pre-wrap break-words">{m.text}</p>}
-                                <div className="text-[10px] opacity-60 text-right mt-1">{formatMessageTime(m.createdAt)}</div>
+                                <div className={"text-[10px] opacity-60 mt-1 flex items-center gap-1 " + (own ? "justify-end" : "justify-start")}>
+                                    {formatMessageTime(m.createdAt)}
+                                    {own && (m.readBy && m.readBy.length > 1 ? <span aria-label="Seen">✓✓</span> : <span aria-label="Sent">✓</span>)}
+                                </div>
                             </div>
                         </div>
                         </Fragment>

@@ -43,11 +43,17 @@ const ChatContainerComponent = () => {
         // working even when no chat is open and survive chat switching.
     }, [selectedUser]);
 
+    // scroll to the newest message only when already near the bottom (or
+    // the list just loaded) - never yank the reader away from old history
+    const scrollWrapRef = useRef<HTMLDivElement | null>(null);
     useEffect(() => {
-        const t = setTimeout(() => {
-            messagesEndRef.current?.scrollIntoView({ behavior: "smooth" });
-        }, 100);
-        return () => clearTimeout(t);
+        const el = scrollWrapRef.current;
+        if (!el) return;
+        const nearBottom = el.scrollHeight - el.scrollTop - el.clientHeight < 120;
+        if (nearBottom || messages.length <= 1) {
+            const t = setTimeout(() => messagesEndRef.current?.scrollIntoView({ behavior: "smooth" }), 100);
+            return () => clearTimeout(t);
+        }
     }, [messages]);
 
     // Escape exits selection mode / closes viewer
@@ -146,7 +152,7 @@ const ChatContainerComponent = () => {
                 </div>
             )}
 
-            <div className="flex-1 overflow-y-auto px-2 py-2 sm:px-3 bg-base-200/40">
+            <div ref={scrollWrapRef} className="flex-1 overflow-y-auto px-2 py-2 sm:px-3 bg-base-200/40">
                 <div className="flex flex-col gap-1.5 max-w-3xl mx-auto">
                     {(messages ?? []).map((item, idx) => (
                         <Fragment key={item._id}>

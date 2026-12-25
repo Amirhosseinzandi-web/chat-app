@@ -139,7 +139,18 @@ export const getGroupMessages = async (req, res) => {
             { receiverId: id, isGroup: true, senderId: { $ne: me }, readBy: { $ne: me } },
             { $addToSet: { readBy: me } }
         );
-        res.status(200).json({ group: { _id: group._id, name: group.name, memberCount: group.members.length }, messages });
+        // enrich every message with the SENDER's identity so the client can
+        // show "who said this" (avatar + name) without an N+1 - one query for
+        // all distinct senders, like Telegram's group rows.
+        const senderIds = [...new Set(messages.map((m) => String(m.senderId)))];
+        const senders = await userModel.find({ _id: { $in: senderIds } }).select("_id fullName profilePic");
+        const byId = new Map(senders.map((s) => [String(s._id), s]));
+        const enriched = messages.map((m) => {
+            const s = byId.get(String(m.senderId));
+            const obj = m.toObject();
+            return { ...obj, senderName: s?.fullName || "Unknown", senderPic: s?.profilePic || "" };
+        });
+        res.status(200).json({ group: { _id: group._id, name: group.name, memberCount: group.members.length }, messages: enriched });
     } catch (err) {
         console.log("error in getGroupMessages, error is ==> " + err.message);
         return res.status(500).json({ message: "server-error" });
@@ -189,14 +200,22 @@ export const sendGroupMessage = async (req, res) => {
             forwardedFrom: forwardedFromId,
             forwardedFromName,
         });
-        res.status(201).json(newMessage);
+        const senderDoc = await userModel.findById(me).select("fullName profilePic");
+        const payload = {
+            ...newMessage.toObject(),
+            groupId: id,
+            groupName: group.name,
+            senderName: senderDoc?.fullName || "Unknown",
+            senderPic: senderDoc?.profilePic || "",
+        };
+        res.status(201).json(payload);
         // echo to the SENDER's other tabs/devices (the sending tab already
         // appended the bubble locally) so multi-device stays in sync
-        emitToUser(me, "newGroupMessage", { ...newMessage.toObject(), groupId: id, groupName: group.name, echo: true });
+        emitToUser(me, "newGroupMessage", { ...payload, echo: true });
         // real-time: every other member, on every tab/device
         for (const memberId of group.members) {
             if (String(memberId) === String(me)) continue;
-            emitToUser(memberId, "newGroupMessage", { ...newMessage.toObject(), groupId: id, groupName: group.name });
+            emitToUser(memberId, "newGroupMessage", payload);
         }
     } catch (err) {
         console.log("error in sendGroupMessage, error is ==> " + err.message);

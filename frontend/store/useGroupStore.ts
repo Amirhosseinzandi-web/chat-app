@@ -41,7 +41,11 @@ type GroupStoreType = {
     selectedGroup: null | GroupType
     groupInfo: null | GroupInfo
     infoLoading: boolean
+    // bumped after a reconnect / tab return so the open GroupChatPanel
+    // refetches its history (messages missed while the tab was hidden)
+    groupResyncNonce: number
     fetchGroups: () => Promise<void>
+    resyncGroup: (groupId: string) => void
     createGroup: (name: string, memberIds: string[]) => Promise<GroupType | null>
     selectGroup: (group: GroupType | null) => void
     fetchGroupInfo: (groupId: string) => Promise<void>
@@ -70,6 +74,8 @@ export const useGroupStore = create<GroupStoreType>((set, get) => ({
             set({ isLoading: false });
         }
     },
+    groupResyncNonce: 0,
+    resyncGroup: () => set((s) => ({ groupResyncNonce: s.groupResyncNonce + 1 })),
     createGroup: async (name, memberIds) => {
         try {
             const res = await axiosInstance.post("/api/group", { name, memberIds });

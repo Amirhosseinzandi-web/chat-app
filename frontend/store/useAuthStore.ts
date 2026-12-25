@@ -220,7 +220,8 @@ export const useAuthStore = create<AuthStoreType>((set, get) => ({
         let firstConnect = true;
         newSocket.on("connect", () => {
             if (firstConnect) { firstConnect = false; return; }
-            // resync the session's stores after a reconnect
+            // resync the session's stores after a reconnect (deduped by the
+            // stores themselves - mergeMessages / idempotent read marking)
             import("@/store/useChatStore").then(({ useChatStore }) => {
                 useChatStore.getState().getUsers();
                 useChatStore.getState().fetchUnreadCounts();
@@ -229,6 +230,10 @@ export const useAuthStore = create<AuthStoreType>((set, get) => ({
             }).catch(() => {});
             import("@/store/useGroupStore").then(({ useGroupStore }) => {
                 useGroupStore.getState().fetchGroups();
+                // the OPEN group also needs its history refetched - its
+                // panel listens for newGroupMessage but missed the gap
+                const selGroup = useGroupStore.getState().selectedGroup;
+                if (selGroup) useGroupStore.getState().resyncGroup(selGroup._id);
             }).catch(() => {});
             import("@/store/useFriendStore").then(({ useFriendStore }) => {
                 useFriendStore.getState().fetchNotifications();

@@ -47,6 +47,16 @@ const api = async (method, path, token, body) => {
     return { status: res.status, data };
 };
 
+// ---- group sender identity: history + live payload carry senderName/senderPic ----
+const grp = await api("POST", "/api/group", tokenFor(A), { name: "RT Group", memberIds: [B] });
+check("createGroup 201", grp.status === 201, "status=" + grp.status);
+const gid = grp.data._id;
+const gSent = await api("POST", "/api/group/" + gid + "/send", tokenFor(B), { text: "hello group" });
+check("sendGroupMessage 201", gSent.status === 201, "status=" + gSent.status);
+check("group send payload carries senderName", gSent.data.senderName === "Bob", "got=" + gSent.data.senderName);
+const gHist = await api("GET", "/api/group/" + gid + "/messages", tokenFor(A));
+check("group history enriched with senderName", gHist.data.messages?.[0]?.senderName === "Bob", "got=" + gHist.data.messages?.[0]?.senderName);
+
 // ---- connect TWO tabs for A and ONE tab for B ----
 const connectTab = (id) => {
     const s = ioClient(BASE, { transports: ["websocket"], auth: { token: tokenFor(id) }, query: { userId: id } });

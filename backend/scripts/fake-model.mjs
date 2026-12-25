@@ -127,19 +127,23 @@ const findOneQuery = (docs) => {
         let docs2 = [...q._docs];
         if (q._sort) { const [k, dir] = Object.entries(q._sort)[0]; docs2.sort((a, b) => (new Date(a[k]) - new Date(b[k])) * (dir === -1 ? -1 : 1)); }
         if (q._limitN != null) docs2 = docs2.slice(0, q._limitN);
+        // applySelect must run per-doc HERE (not via Query._exec) so the
+        // selected projection (e.g. "members name") actually applies
         return docs2.map((d) => applySelect(docView(d), q._selectFields));
     };
     return q;
 };
+
+// findById: the controllers chain .select("...") BEFORE awaiting, so the
+// projection has to be captured on the returned Query (Query.select already
+// does this) - the earlier custom select stub was redundant but harmless.
 
 const model = {
     find(query = {}) { return new Query(rows().filter((d) => matches(d, query))); },
     findOne(query = {}) { return findOneQuery(rows().filter((d) => matches(d, query))); },
     findById(id) {
         const doc = rows().find((d) => String(d._id) === String(id));
-        const q = findOneQuery(doc ? [doc] : []);
-        q.select = function (f) { q._selectFields = f; return q; };
-        return q;
+        return findOneQuery(doc ? [doc] : []);
     },
     findByIdAndUpdate(id, update, opts = {}) {
         const doc = rows().find((d) => String(d._id) === String(id));
@@ -153,7 +157,7 @@ const model = {
     findOneAndUpdate(query, update, opts = {}) {
         const doc = rows().find((d) => matches(d, query));
         if (doc) { if (update.$set) Object.assign(doc, update.$set); else Object.assign(doc, update); doc.updatedAt = new Date().toISOString(); return Promise.resolve(applySelect(docView(doc), opts.select)); }
-        if (opts.upsert) { const doc2 = { _id: ("stub" + Math.random().toString(16).slice(2, 10)).padStart(24, "0"), ...((update.$setOnInsert || {})), ...((update.$set || {})) }; const c = coll(); if (Array.isArray(c)) c.push(doc2); else c.set(doc2._id, doc2); return Promise.resolve(docView(doc2)); }
+        if (opts.upsert) { const doc2 = { _id: Math.floor(Math.random() * 0xffffffff).toString(16).padStart(8, "0") + Math.floor(Math.random() * 0xffffffff).toString(16).padStart(8, "0") + Math.floor(Math.random() * 0xffff).toString(16).padStart(8, "0"), ...((update.$setOnInsert || {})), ...((update.$set || {})) }; const c = coll(); if (Array.isArray(c)) c.push(doc2); else c.set(doc2._id, doc2); return Promise.resolve(docView(doc2)); }
         return Promise.resolve(null);
     },
     findByIdAndDelete(id) {
@@ -210,7 +214,9 @@ const model = {
     },
     countDocuments(query = {}) { return Promise.resolve(rows().filter((d) => matches(d, query)).length); },
     async create(data) {
-        const doc = { _id: ("stub" + Math.random().toString(16).slice(2, 10)).padStart(24, "0"), createdAt: new Date().toISOString(), updatedAt: new Date().toISOString(), deletedFor: [], readBy: [], edited: false, isGroup: false, ...data };
+        // real ObjectIds are 24 hex chars - the controllers validate them
+        // with ObjectId.isValid, so the stub ids must be hex too
+        const doc = { _id: Math.floor(Math.random() * 0xffffffff).toString(16).padStart(8, "0") + Math.floor(Math.random() * 0xffffffff).toString(16).padStart(8, "0") + Math.floor(Math.random() * 0xffff).toString(16).padStart(8, "0"), createdAt: new Date().toISOString(), updatedAt: new Date().toISOString(), deletedFor: [], readBy: [], edited: false, isGroup: false, ...data };
         const c = coll();
         if (Array.isArray(c)) c.push(doc); else c.set(doc._id, doc);
         return docView(doc);
