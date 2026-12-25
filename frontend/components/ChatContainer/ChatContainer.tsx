@@ -170,6 +170,7 @@ const ChatContainerComponent = () => {
                                 otherUserPic={otherUserPic}
                                 otherUserName={isSaved ? undefined : selectedUser?.fullName}
                                 prevMessage={idx > 0 && !computeSeparators(messages ?? [])[idx] ? messages[idx - 1] : null}
+                                nextMessage={idx < messages.length - 1 && !computeSeparators(messages ?? [])[idx + 1] ? messages[idx + 1] : null}
                                 allMessages={messages}
                                 nearBottom={idx >= messages.length - 3}
                                 onToggleSelect={toggleSelect}

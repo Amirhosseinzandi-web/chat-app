@@ -33,8 +33,10 @@ type Props = {
     /** display name of the other side (shown next to the avatar, LTR) */
     otherUserName?: string;
     /** previous message - used to group consecutive messages from the same
-     *  sender (avatar + name only on the first of a run, like Telegram) */
+     *  sender (Telegram: name only on the FIRST of a run) */
     prevMessage?: Msg | null;
+    /** next message - Telegram shows the avatar only on the LAST of a run */
+    nextMessage?: Msg | null;
     /** full message list (to resolve the reply quote) */
     allMessages: Msg[];
     /** one of the last 3 messages -> menu opens to the middle, above the pointer */
@@ -66,7 +68,7 @@ const MenuItem = ({ icon: Icon, label, danger, onClick }: MenuItemProps) => (
 const MessageRow = ({
     message, selected, selecting,
     onToggleSelect, onOpenSenderProfile, onDelete, onForward, onBubbleClick, onImageClick,
-    otherUserPic, otherUserName, prevMessage, allMessages, nearBottom,
+    otherUserPic, otherUserName, prevMessage, nextMessage, allMessages, nearBottom,
 }: Props) => {
     const { authUser } = useAuthStore();
     const { setReplyingTo, setEditing } = useComposerStore();
@@ -78,10 +80,14 @@ const MessageRow = ({
     const openedAtRef = useRef(0);
 
     const isOwn = message.senderId === authUser?._id;
-    // Telegram grouping: consecutive messages from the same sender collapse -
-    // avatar + name only on the first of a run, tighter spacing on the rest.
+    // Telegram grouping rules (exact):
+    //  - sender NAME: only on the FIRST message of a run, INSIDE the bubble
+    //  - avatar: only on the LAST message of a run, BESIDE the bubble
+    //  - own messages: no name, avatar on the right of the last one
     const sameRun = !!prevMessage && prevMessage.senderId === message.senderId && !prevMessage.pending;
-    const showSenderRow = !sameRun && !isOwn;
+    const nextSameRun = !!nextMessage && nextMessage.senderId === message.senderId;
+    const showName = !sameRun && !isOwn;
+    const showAvatar = !nextSameRun;
 
     const openMenu = (pos: Pos) => {
         // in select mode a long press adds/removes instead of opening the menu
@@ -139,24 +145,26 @@ const MessageRow = ({
 
     return (
         <>
-            {/* Telegram-style row: avatar and name EXACTLY SIDE BY SIDE on
-                one horizontal line (always LTR) at the top of the row, then
-                the bubble below. Own messages keep the avatar on the right;
-                received messages on the left. */}
+            {/* Telegram layout, exactly: avatar BESIDE the bubble (only on the
+                LAST message of a run), sender name INSIDE the bubble at the
+                top (only on the FIRST message of a run). Own messages: no
+                name, avatar on the right. */}
             <div
                 dir="ltr"
                 className={
-                    "flex flex-col message-enter " +
-                    (sameRun ? "mt-0.5" : "mt-3") +
+                    "flex gap-2 items-end message-enter " +
+                    (sameRun ? "mt-0.5" : "mt-2.5") +
+                    (isOwn ? " flex-row-reverse" : "") +
                     (selected ? " message-selected" : "") +
                     (pressing ? " message-pressing" : "")
                 }
             >
-                {/* sender header: photo + name on ONE line, exactly beside each other */}
-                {(showSenderRow || isOwn) && (
-                    <div className={"flex items-center gap-2 mb-1 " + (isOwn ? "justify-end" : "justify-start")}>
+                {/* avatar column: a REAL avatar only on the last of a run,
+                    an invisible spacer otherwise so bubbles stay aligned */}
+                <div className="shrink-0">
+                    {showAvatar ? (
                         <div
-                            className="size-8 shrink-0 rounded-full overflow-hidden border cursor-pointer hover:opacity-80 transition-opacity"
+                            className="size-9 rounded-full overflow-hidden border cursor-pointer hover:opacity-80 transition-opacity"
                             onClick={(e) => {
                                 e.stopPropagation();
                                 onOpenSenderProfile(message.senderId);
@@ -165,20 +173,13 @@ const MessageRow = ({
                             <img
                                 src={isOwn ? authUser?.profilePic || "/avatar.png" : otherUserPic || "/avatar.png"}
                                 alt="sender avatar"
-                                className="size-8 object-cover"
+                                className="size-9 object-cover"
                             />
                         </div>
-                        <span className="text-xs font-semibold text-base-content/80 whitespace-nowrap">{isOwn ? "You" : (otherUserName || "Friend")}</span>
-                        <time className="text-[11px] opacity-50 shrink-0">
-                            {formatMessageTime(message.createdAt)}
-                            {message.edited && <span className="ml-1">(edited)</span>}
-                        </time>
-                    </div>
-                )}
-
-                {/* bubble column: aligned under the avatar (received) or the
-                    name (own), never centered */}
-                <div className={"min-w-0 max-w-[78%] sm:max-w-[70%] flex flex-col " + (isOwn ? "self-end" : "self-start") + (sameRun && !isOwn ? " ml-10" : "")}>
+                    ) : (
+                        <div className="size-9" />
+                    )}
+                </div>
 
                 {/* the bubble is the long-press target (Telegram behavior) */}
                 <div
@@ -198,6 +199,13 @@ const MessageRow = ({
                             : "bg-base-100 rounded-bl-md")
                     }
                 >
+                    {/* sender name INSIDE the bubble, top - only on the first
+                        of a run (Telegram). LTR so it hugs the left edge. */}
+                    {showName && (
+                        <div dir="ltr" className="mb-0.5 text-[13px] font-semibold text-base-content/80">
+                            {otherUserName || "Friend"}
+                        </div>
+                    )}
                     {message.forwardedFromName && (
     <div className="mb-1 text-[11px] font-medium opacity-70 italic">
         Forwarded from {message.forwardedFromName}
@@ -243,19 +251,17 @@ const MessageRow = ({
                         </div>
                     )}
                     {message.text && <p className="whitespace-pre-wrap break-words">{message.text}</p>}
-                    {isOwn && (
-                        <div className="flex items-center gap-1 mt-0.5 -mb-1" dir="ltr" style={{ justifyContent: textDirection(message.text) === "rtl" ? "flex-start" : "flex-end" }}>
-                            <time className="text-[10px] opacity-60">{formatMessageTime(message.createdAt)}</time>
-                            {message.pending ? (
-                                <span className="text-[10px] opacity-60" aria-label="Sending">…</span>
-                            ) : message.readBy && message.readBy.length > 0 ? (
-                                <CheckCheck className="size-3.5 text-primary-content" aria-label="Read" />
-                            ) : (
-                                <Check className="size-3.5 text-primary-content opacity-60" aria-label="Sent" />
-                            )}
-                        </div>
-                    )}
-                </div>
+                    {/* time + ticks: bottom-right for own, bottom-left for received */}
+                    <div className={"flex items-center gap-1 mt-0.5 -mb-1 " + (isOwn ? "justify-end" : "justify-start")} dir="ltr">
+                        <time className="text-[10px] opacity-60">{formatMessageTime(message.createdAt)}{message.edited && <span className="ml-1">(edited)</span>}</time>
+                        {isOwn && (message.pending ? (
+                            <span className="text-[10px] opacity-60" aria-label="Sending">…</span>
+                        ) : message.readBy && message.readBy.length > 0 ? (
+                            <CheckCheck className="size-3.5 text-primary-content" aria-label="Read" />
+                        ) : (
+                            <Check className="size-3.5 text-primary-content opacity-60" aria-label="Sent" />
+                        ))}
+                    </div>
                 </div>
             </div>
 
