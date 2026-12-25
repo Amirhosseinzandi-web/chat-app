@@ -295,7 +295,7 @@ const GroupChatPanel = ({ group, onBack }: { group: GroupType; onBack: () => voi
                                 ? "bg-primary text-primary-content rounded-br-md"
                                 : "bg-base-100 rounded-bl-md") + (textDirection(m.text) === "rtl" ? " text-right" : "")}> 
                                 {showName && (
-                                    <div dir="ltr" className={"mb-0.5 text-[13px] font-semibold " + senderColor(m.senderId)}>
+                                    <div className={"mb-0.5 text-[13px] font-semibold " + senderColor(m.senderId) + (textDirection(m.text) === "rtl" ? " text-left" : "")}>
                                         {m.senderName || "Unknown"}
                                     </div>
                                 )}

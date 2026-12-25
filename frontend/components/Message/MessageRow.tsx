@@ -200,9 +200,12 @@ const MessageRow = ({
                     }
                 >
                     {/* sender name INSIDE the bubble, top - only on the first
-                        of a run (Telegram). LTR so it hugs the left edge. */}
+                        of a run (Telegram). In RTL bubbles the name is pinned
+                        to the LEFT (start of the LTR reading order) with
+                        text-left, so it never drifts to the right edge
+                        where the Persian text starts. */}
                     {showName && (
-                        <div dir="ltr" className="mb-0.5 text-[13px] font-semibold text-base-content/80">
+                        <div className={"mb-0.5 text-[13px] font-semibold text-base-content/80 " + (textDirection(message.text) === "rtl" ? "text-left" : "")}>
                             {otherUserName || "Friend"}
                         </div>
                     )}
@@ -251,7 +254,8 @@ const MessageRow = ({
                         </div>
                     )}
                     {message.text && <p className="whitespace-pre-wrap break-words">{message.text}</p>}
-                    {/* time + ticks: bottom-right for own, bottom-left for received */}
+                    {/* time + ticks: bottom-right for own, bottom-left for received.
+                        dir=ltr keeps the clock order stable in RTL bubbles. */}
                     <div className={"flex items-center gap-1 mt-0.5 -mb-1 " + (isOwn ? "justify-end" : "justify-start")} dir="ltr">
                         <time className="text-[10px] opacity-60">{formatMessageTime(message.createdAt)}{message.edited && <span className="ml-1">(edited)</span>}</time>
                         {isOwn && (message.pending ? (
