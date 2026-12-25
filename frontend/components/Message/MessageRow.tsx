@@ -35,8 +35,7 @@ type Props = {
     /** previous message - used to group consecutive messages from the same
      *  sender (Telegram: name only on the FIRST of a run) */
     prevMessage?: Msg | null;
-    /** next message - Telegram shows the avatar only on the LAST of a run */
-    nextMessage?: Msg | null;
+
     /** full message list (to resolve the reply quote) */
     allMessages: Msg[];
     /** one of the last 3 messages -> menu opens to the middle, above the pointer */
@@ -68,7 +67,7 @@ const MenuItem = ({ icon: Icon, label, danger, onClick }: MenuItemProps) => (
 const MessageRow = ({
     message, selected, selecting,
     onToggleSelect, onOpenSenderProfile, onDelete, onForward, onBubbleClick, onImageClick,
-    otherUserPic, otherUserName, prevMessage, nextMessage, allMessages, nearBottom,
+    otherUserPic, otherUserName, prevMessage, allMessages, nearBottom,
 }: Props) => {
     const { authUser } = useAuthStore();
     const { setReplyingTo, setEditing } = useComposerStore();
@@ -80,14 +79,11 @@ const MessageRow = ({
     const openedAtRef = useRef(0);
 
     const isOwn = message.senderId === authUser?._id;
-    // Telegram grouping rules (exact):
-    //  - sender NAME: only on the FIRST message of a run, INSIDE the bubble
-    //  - avatar: only on the LAST message of a run, BESIDE the bubble
-    //  - own messages: no name, avatar on the right of the last one
+    // Sender header: photo + name EXACTLY SIDE BY SIDE on one line, always
+    // LTR, above the bubble - on the FIRST message of a run. (The user
+    // asked for photo and name next to each other, not name-inside-bubble.)
     const sameRun = !!prevMessage && prevMessage.senderId === message.senderId;
-    const nextSameRun = !!nextMessage && nextMessage.senderId === message.senderId;
-    const showName = !sameRun && !isOwn;
-    const showAvatar = !nextSameRun;
+    const showHeader = !sameRun;
 
     const openMenu = (pos: Pos) => {
         // in select mode a long press adds/removes instead of opening the menu
@@ -145,26 +141,22 @@ const MessageRow = ({
 
     return (
         <>
-            {/* Telegram layout, exactly: avatar BESIDE the bubble (only on the
-                LAST message of a run), sender name INSIDE the bubble at the
-                top (only on the FIRST message of a run). Own messages: no
-                name, avatar on the right. */}
+            {/* Sender header: photo + name EXACTLY SIDE BY SIDE on one line,
+                always LTR, above the bubble - first message of a run only.
+                The bubble sits below, aligned to the same side. */}
             <div
                 dir="ltr"
                 className={
-                    "flex gap-2 items-end message-enter " +
-                    (sameRun ? "mt-0.5" : "mt-2.5") +
-                    (isOwn ? " flex-row-reverse" : "") +
+                    "flex flex-col message-enter " +
+                    (sameRun ? "mt-0.5" : "mt-3") +
                     (selected ? " message-selected" : "") +
                     (pressing ? " message-pressing" : "")
                 }
             >
-                {/* avatar column: a REAL avatar only on the last of a run,
-                    an invisible spacer otherwise so bubbles stay aligned */}
-                <div className="shrink-0">
-                    {showAvatar ? (
+                {showHeader && (
+                    <div className={"flex items-center gap-2 mb-1 " + (isOwn ? "justify-end" : "justify-start")}>
                         <div
-                            className="size-9 rounded-full overflow-hidden border cursor-pointer hover:opacity-80 transition-opacity"
+                            className="size-8 shrink-0 rounded-full overflow-hidden border cursor-pointer hover:opacity-80 transition-opacity"
                             onClick={(e) => {
                                 e.stopPropagation();
                                 onOpenSenderProfile(message.senderId);
@@ -173,13 +165,20 @@ const MessageRow = ({
                             <img
                                 src={isOwn ? authUser?.profilePic || "/avatar.png" : otherUserPic || "/avatar.png"}
                                 alt="sender avatar"
-                                className="size-9 object-cover"
+                                className="size-8 object-cover"
                             />
                         </div>
-                    ) : (
-                        <div className="size-9" />
-                    )}
-                </div>
+                        <span className="text-xs font-semibold text-base-content/80 whitespace-nowrap">{isOwn ? "You" : (otherUserName || "Friend")}</span>
+                        <time className="text-[11px] opacity-50 shrink-0">
+                            {formatMessageTime(message.createdAt)}
+                            {message.edited && <span className="ml-1">(edited)</span>}
+                        </time>
+                    </div>
+                )}
+
+                {/* bubble column: aligned under the header (left for received,
+                    right for own); never centered */}
+                <div className={"min-w-0 max-w-[78%] sm:max-w-[70%] flex flex-col " + (isOwn ? "self-end" : "self-start") + (sameRun && !isOwn ? " ml-10" : "")}>
 
                 {/* the bubble is the long-press target (Telegram behavior) */}
                 <div
@@ -199,16 +198,6 @@ const MessageRow = ({
                             : "bg-base-100 rounded-bl-md")
                     }
                 >
-                    {/* sender name INSIDE the bubble, top - only on the first
-                        of a run (Telegram). In RTL bubbles the name is pinned
-                        to the LEFT (start of the LTR reading order) with
-                        text-left, so it never drifts to the right edge
-                        where the Persian text starts. */}
-                    {showName && (
-                        <div className={"mb-0.5 text-[13px] font-semibold text-base-content/80 " + (textDirection(message.text) === "rtl" ? "text-left" : "")}>
-                            {otherUserName || "Friend"}
-                        </div>
-                    )}
                     {message.forwardedFromName && (
     <div className="mb-1 text-[11px] font-medium opacity-70 italic">
         Forwarded from {message.forwardedFromName}
@@ -266,6 +255,7 @@ const MessageRow = ({
                             <Check className="size-3.5 text-primary-content opacity-60" aria-label="Sent" />
                         ))}
                     </div>
+                </div>
                 </div>
             </div>
 

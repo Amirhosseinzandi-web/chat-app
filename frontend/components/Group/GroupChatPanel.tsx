@@ -252,15 +252,11 @@ const GroupChatPanel = ({ group, onBack }: { group: GroupType; onBack: () => voi
                 {messages.map((m, idx) => {
                     const own = m.senderId === authUser?._id;
                     const showDate = computeSeparators(messages)[idx];
-                    // Telegram grouping rules (exact):
-                    //  - sender NAME: only on the FIRST of a run, INSIDE the bubble
-                    //  - avatar: only on the LAST of a run, BESIDE the bubble
+                    // Sender header: photo + name EXACTLY SIDE BY SIDE on one
+                    // line, always LTR, above the bubble - first of a run only.
                     const prev = messages[idx - 1];
-                    const next = messages[idx + 1];
                     const sameRun = !!prev && prev.senderId === m.senderId && !computeSeparators(messages)[idx];
-                    const nextSameRun = !!next && next.senderId === m.senderId && !computeSeparators(messages)[idx + 1];
-                    const showName = !own && !sameRun;
-                    const showAvatar = !nextSameRun;
+                    const showHeader = !sameRun;
                     return (
                         <Fragment key={m._id}>
                         {showDate && (
@@ -270,35 +266,31 @@ const GroupChatPanel = ({ group, onBack }: { group: GroupType; onBack: () => voi
                                 </span>
                             </div>
                         )}
-                        {/* Telegram layout, exactly: avatar BESIDE the bubble
-                            (only on the LAST message of a run), sender name
-                            INSIDE the bubble at the top (only on the FIRST
-                            of a run). Own messages: no name, avatar right. */}
-                        <div dir="ltr" className={"flex gap-2 items-end " + (sameRun ? "mt-0.5" : "mt-2.5") + (own ? " flex-row-reverse" : "")}>
-                            <div className="shrink-0">
-                                {showAvatar ? (
-                                    <div className="size-9 rounded-full overflow-hidden bg-base-300 border">
+                        {/* Sender header: photo + name EXACTLY SIDE BY SIDE on
+                            one line, always LTR, above the bubble - first of
+                            a run only. The bubble sits below, aligned left
+                            (received) or right (own). */}
+                        <div dir="ltr" className={"flex flex-col " + (sameRun ? "mt-0.5" : "mt-3")}>
+                            {showHeader && (
+                                <div className={"flex items-center gap-2 mb-1 " + (own ? "justify-end" : "justify-start")}>
+                                    <div className="size-8 shrink-0 rounded-full overflow-hidden bg-base-300 border">
                                         {(own ? authUser?.profilePic : m.senderPic) ? (
-                                            <img src={(own ? authUser?.profilePic : m.senderPic) || "/avatar.png"} alt={m.senderName || "sender"} className="size-9 object-cover" />
+                                            <img src={(own ? authUser?.profilePic : m.senderPic) || "/avatar.png"} alt={m.senderName || "sender"} className="size-8 object-cover" />
                                         ) : (
-                                            <span className="flex size-9 items-center justify-center text-xs font-bold text-base-content/70">
+                                            <span className="flex size-8 items-center justify-center text-xs font-bold text-base-content/70">
                                                 {((own ? authUser?.fullName : m.senderName) || "?").trim().charAt(0).toUpperCase()}
                                             </span>
                                         )}
                                     </div>
-                                ) : (
-                                    <div className="size-9" />
-                                )}
-                            </div>
-                            <div dir={textDirection(m.text)}
-                                className={"min-w-0 max-w-[78%] sm:max-w-[70%] rounded-2xl px-3 py-2 shadow-sm " + (own
-                                ? "bg-primary text-primary-content rounded-br-md"
-                                : "bg-base-100 rounded-bl-md") + (textDirection(m.text) === "rtl" ? " text-right" : "")}> 
-                                {showName && (
-                                    <div className={"mb-0.5 text-[13px] font-semibold " + senderColor(m.senderId) + (textDirection(m.text) === "rtl" ? " text-left" : "")}>
-                                        {m.senderName || "Unknown"}
-                                    </div>
-                                )}
+                                    <span className={"text-xs font-semibold whitespace-nowrap " + (own ? "text-base-content/80" : senderColor(m.senderId))}>{own ? "You" : (m.senderName || "Unknown")}</span>
+                                    <time className="text-[11px] opacity-50 shrink-0">{formatMessageTime(m.createdAt)}</time>
+                                </div>
+                            )}
+                            <div className={"min-w-0 max-w-[78%] sm:max-w-[70%] flex flex-col " + (own ? "self-end" : "self-start") + (sameRun && !own ? " ml-10" : "")}>
+                                <div dir={textDirection(m.text)}
+                                    className={"min-w-0 max-w-full rounded-2xl px-3 py-2 shadow-sm " + (own
+                                    ? "bg-primary text-primary-content rounded-br-md"
+                                    : "bg-base-100 rounded-bl-md") + (textDirection(m.text) === "rtl" ? " text-right" : "")}> 
                                 {m.forwardedFromName && (
                                     <div className="text-[11px] opacity-70 italic mb-1">Forwarded from {m.forwardedFromName}</div>
                                 )}
@@ -317,6 +309,7 @@ const GroupChatPanel = ({ group, onBack }: { group: GroupType; onBack: () => voi
                                 <div dir="ltr" className={"text-[10px] opacity-60 mt-1 flex items-center gap-1 " + (own ? "justify-end" : "justify-start")}>
                                     {formatMessageTime(m.createdAt)}
                                     {own && (m.pending ? <span aria-label="Sending">…</span> : m.readBy && m.readBy.length > 1 ? <span aria-label="Seen">✓✓</span> : <span aria-label="Sent">✓</span>)}
+                                </div>
                                 </div>
                             </div>
                         </div>
