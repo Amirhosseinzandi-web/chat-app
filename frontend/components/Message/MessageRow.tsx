@@ -84,7 +84,7 @@ const MessageRow = ({
     //  - sender NAME: only on the FIRST message of a run, INSIDE the bubble
     //  - avatar: only on the LAST message of a run, BESIDE the bubble
     //  - own messages: no name, avatar on the right of the last one
-    const sameRun = !!prevMessage && prevMessage.senderId === message.senderId && !prevMessage.pending;
+    const sameRun = !!prevMessage && prevMessage.senderId === message.senderId;
     const nextSameRun = !!nextMessage && nextMessage.senderId === message.senderId;
     const showName = !sameRun && !isOwn;
     const showAvatar = !nextSameRun;
