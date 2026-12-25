@@ -71,12 +71,12 @@ const userSchema = new mongoose.Schema(
 userSchema.index({ username: 1 }, { unique: true, partialFilterExpression: { username: { $type: "string" } } });
 
 
-userSchema.pre("save", async function (next) {
+// Mongoose 9: pre-save hooks are async-only (no next() callback).
+userSchema.pre("save", async function () {
     if (this.isNew || this.isModified("password")) {
         const salt = await bcrypt.genSalt(10);
         this.password = await bcrypt.hash(this.password, salt);
     }
-    next();
 })
 
 

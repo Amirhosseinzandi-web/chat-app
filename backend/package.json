@@ -20,7 +20,7 @@
     "express": "^4.21.2",
     "jsonwebtoken": "^9.0.2",
     "lodash": "^4.18.0",
-    "mongoose": "^8.22.1",
+    "mongoose": "^9.13.6",
     "nodemailer": "^10.6.2",
     "socket.io": "^4.8.1"
   },
@@ -32,13 +32,14 @@
     "socket.io-parser": "^4.2.7",
     "proxy-addr": "^2.0.8",
     "lodash": "^4.18.0",
-    "mongoose": "^8.22.1",
-    "mongodb": "^6.22.0",
+    "mongoose": "^9.13.6",
+    "mongodb": "^7.8.0",
     "ws": "^8.20.1"
   },
   "pnpm": {
     "overrides": {
-      "mongodb": "^6.22.0"
+      "mongodb": "^7.8.0",
+      "mongoose": "^9.13.6"
     }
   }
 }
