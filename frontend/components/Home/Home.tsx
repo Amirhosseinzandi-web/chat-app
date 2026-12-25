@@ -115,39 +115,56 @@ const HomeComponent = () => {
         const socket = useAuthStore.getState().socket;
         if (!socket) return;
 
-        const { fetchGroups, groupInfo, fetchGroupInfo, selectGroup } = useGroupStore.getState();
-
-        const onGroupUpdated = () => { fetchGroups(); if (groupInfo?._id) fetchGroupInfo(groupInfo._id); };
-        const onMembersChanged = () => { fetchGroups(); if (groupInfo?._id) fetchGroupInfo(groupInfo._id); };
+        // handlers read the LATEST store state at event time (no stale
+        // closure: the old version captured groupInfo once and stopped
+        // refreshing the open info panel after the first event)
+        const refreshLists = () => {
+            useGroupStore.getState().fetchGroups();
+            const info = useGroupStore.getState().groupInfo;
+            if (info?._id) useGroupStore.getState().fetchGroupInfo(info._id);
+        };
+        const onGroupUpdated = () => refreshLists();
+        const onMembersChanged = () => refreshLists();
         const onMemberRemoved = (data: { groupId: string }) => {
-            fetchGroups();
+            refreshLists();
             if (useGroupStore.getState().selectedGroup?._id === data.groupId) {
-                selectGroup(null);
+                useGroupStore.getState().selectGroup(null);
                 toast.error("You were removed from a group");
             }
         };
         const onGroupDeleted = (data: { groupId: string }) => {
-            fetchGroups();
+            refreshLists();
             if (useGroupStore.getState().selectedGroup?._id === data.groupId) {
-                selectGroup(null);
+                useGroupStore.getState().selectGroup(null);
             }
         };
-
         // a new group message: refresh the sidebar list (preview + unread badge)
-        const onNewGroupMessage = () => { fetchGroups(); };
-        socket.on("groupUpdated", onGroupUpdated);
-        socket.on("newGroupMessage", onNewGroupMessage);
-        socket.on("groupMembersChanged", onMembersChanged);
-        socket.on("groupMemberRemoved", onMemberRemoved);
-        socket.on("groupDeleted", onGroupDeleted);
+        const onNewGroupMessage = () => { useGroupStore.getState().fetchGroups(); };
+        // a group was created / you were added: the group appears instantly
+        // (full fetch keeps last-message previews exact; the optimistic
+        // insert below would do, but a refetch is the single source of truth)
+        const onGroupCreated = () => { useGroupStore.getState().fetchGroups(); };
+
+        const attach = () => {
+            socket.on("groupUpdated", onGroupUpdated);
+            socket.on("newGroupMessage", onNewGroupMessage);
+            socket.on("groupMembersChanged", onMembersChanged);
+            socket.on("groupMemberRemoved", onMemberRemoved);
+            socket.on("groupDeleted", onGroupDeleted);
+            socket.on("groupCreated", onGroupCreated);
+        };
+        attach();
+        // re-attach after a reconnect (listeners do not survive a socket reset)
+        socket.on("connect", attach);
         return () => {
+            socket.off("connect", attach);
             socket.off("groupUpdated", onGroupUpdated);
             socket.off("newGroupMessage", onNewGroupMessage);
             socket.off("groupMembersChanged", onMembersChanged);
             socket.off("groupMemberRemoved", onMemberRemoved);
             socket.off("groupDeleted", onGroupDeleted);
+            socket.off("groupCreated", onGroupCreated);
         };
-        // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [authUser]);
 
     if (isCheckingAuth || !authUser) {

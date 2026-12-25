@@ -1,10 +1,9 @@
 import messageModel from "../../models/messageModel.js";
 import userModel from "../../models/userModel.js";
 import mongoose from "mongoose";
-import { io, getReciverSocketId, getUserSocketMap } from "../../lib/socket.js";
+import { io, getReciverSocketId, getUserSocketMap, getUserSocketIds, emitToUser } from "../../lib/socket.js";
 import { pushMessageIfOffline } from "../pushController/pushController.js";
 import { areConnected, getConnectedUserIds } from "../../lib/connections.js";
-
 
 
 
@@ -147,13 +146,10 @@ export const getMessages = async (req, res) => {
             return m ? String(m.senderId) : null;
         }).filter(Boolean))];
         for (const senderId of readSenders) {
-            const sid = getReciverSocketId(senderId);
-            if (sid) {
-                io.to(sid).emit("messagesRead", {
-                    readerId: String(myId),
-                    messageIds: unreadIds.map(String),
-                });
-            }
+            emitToUser(senderId, "messagesRead", {
+                readerId: String(myId),
+                messageIds: unreadIds.map(String),
+            });
         }
 
         res.status(200).json(visible)
@@ -242,18 +238,13 @@ export const sendMessage = async (req, res) => {
 
         res.status(201).json(newMessage)
 
-        // real time chat
-        const receiverSocketid = getReciverSocketId(receiverId)
-        const usersSocketMap = getUserSocketMap()
-        // console.log("receiverSocketid ==>", receiverSocketid);
-        // console.log("usersSocketMap ==>", usersSocketMap);
-        // console.log("receiverId ==>", receiverId);
-        // console.log("senderId ==>", senderId);
-
-
-        if (receiverSocketid) {
+        // real-time chat fan-out (best-effort, response already sent).
+        // Receiver: EVERY live tab/device. Sender: every OTHER device (the
+        // tab that sent it already appended the bubble locally).
+        const receiverSocketids = getUserSocketIds(receiverId);
+        if (receiverSocketids.length > 0) {
             // receiver is online -> real-time socket delivery.
-            // unreadCount rides along so the badge updates instantly (req. 2+8):
+            // unreadCount rides along so the badge updates instantly:
             // every doc of MINE that they have not read yet, including this one.
             // readBy must not contain the RECEIVER (they have not read it yet)
             const receiverUnread = await messageModel.countDocuments({
@@ -261,7 +252,9 @@ export const sendMessage = async (req, res) => {
                 receiverId: receiverId,
                 readBy: { $ne: receiver._id },
             });
-            io.to(receiverSocketid).emit("newMessage", { ...newMessage.toObject(), unreadCount: receiverUnread })
+            for (const sid of receiverSocketids) {
+                io.to(sid).emit("newMessage", { ...newMessage.toObject(), unreadCount: receiverUnread })
+            }
         } else {
             // receiver is OFFLINE -> web push notification to all their devices
             // (honors app-level and per-chat mute; fire-and-forget)
@@ -269,6 +262,11 @@ export const sendMessage = async (req, res) => {
                 console.log("offline push failed:", e.message)
             );
         }
+
+        // echo to the SENDER's other tabs/devices so multi-device stays in sync
+        // without a refresh (Saved Messages: skip the origin tab itself - the
+        // HTTP response already appended the bubble there)
+        emitToUser(senderId, "newMessage", { ...newMessage.toObject(), unreadCount: 0, echo: true })
 
     } catch (err) {
         console.log(`error in sendMessage controller, error is ==> ${err}`);
@@ -314,22 +312,19 @@ export const deleteMessage = async (req, res) => {
             }
             await messageModel.findByIdAndDelete(messageId);
 
-            // notify the other side in real time
+            res.status(200).json({ message: "deleted", scope });
+
+            // notify the other side in real time (every tab/device)
             const otherId = message.senderId.equals(myId) ? message.receiverId : message.senderId;
-            const otherSocket = getReciverSocketId(String(otherId));
-            if (otherSocket) {
-                io.to(otherSocket).emit("messageDeleted", { messageId, scope: "all" });
-            }
+            emitToUser(otherId, "messageDeleted", { messageId, scope: "all" });
         } else {
             // "me": add to deletedFor (idempotent)
             if (!message.deletedFor.some((x) => x.equals(myId))) {
                 message.deletedFor.push(myId);
                 await message.save();
             }
-            // no socket emit needed: only the current user's view changes
+            res.status(200).json({ message: "deleted", scope });
         }
-
-        res.status(200).json({ message: "deleted", scope });
     } catch (err) {
         console.log(`error in deleteMessage controller, error is ==> ${err}`);
         return res.status(500).json({ message: "server-error" });
@@ -371,13 +366,12 @@ export const clearConversation = async (req, res) => {
 
         if (scope === "all") {
             const result = await messageModel.deleteMany(query);
+            res.status(200).json({ message: "conversation cleared", deleted: result.deletedCount });
             if (!isSaved) {
-                const otherSocket = getReciverSocketId(String(otherId));
-                if (otherSocket) {
-                    io.to(otherSocket).emit("conversationCleared", { peerId: String(myId) });
-                }
+                // real-time: the other side loses the conversation instantly
+                emitToUser(otherId, "conversationCleared", { peerId: String(myId) });
             }
-            return res.status(200).json({ message: "conversation cleared", deleted: result.deletedCount });
+            return;
         }
 
         // "me": hide the conversation from my view only
@@ -423,12 +417,10 @@ export const editMessage = async (req, res) => {
 
         res.status(200).json(message);
 
-        // live update on the other side
+        // live update on the other side + the sender's other devices
         const otherId = message.receiverId.equals(myId) ? message.senderId : message.receiverId;
-        const otherSocket = getReciverSocketId(String(otherId));
-        if (otherSocket) {
-            io.to(otherSocket).emit("messageEdited", message);
-        }
+        emitToUser(otherId, "messageEdited", message);
+        if (String(otherId) !== String(myId)) emitToUser(myId, "messageEdited", message);
     } catch (err) {
         console.log(`error in editMessage controller, error is ==> ${err}`);
         return res.status(500).json({ message: "server-error" });

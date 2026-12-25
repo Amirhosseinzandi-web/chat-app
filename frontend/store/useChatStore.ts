@@ -73,7 +73,6 @@ const mergeMessages = (a: MessagesType[], b: MessagesType[]): MessagesType[] => 
 };
 
 
-
 export const useChatStore = create<ChatStoreType>((set, get) => ({
     messages: [],
     users: [],
@@ -153,17 +152,39 @@ export const useChatStore = create<ChatStoreType>((set, get) => ({
         }
     },
     subscribeToNewMessages: () => {
-        const { selectedUser } = get();
-        if (!selectedUser) return;
-
+        // GLOBAL subscription: attached once for the whole session (not tied
+        // to an open chat). Without this, incoming messages were dropped
+        // whenever no conversation was open, so the badges/sidebar only
+        // caught up on a page refresh. Every handler below reads the CURRENT
+        // selectedUser from the store at event time, never a stale closure.
         const socket = useAuthStore.getState().socket;
         if (!socket) return;
 
         // remove any previous listener first so we never stack duplicate handlers
         socket.off("newMessage");
+        socket.off("messageEdited");
+        socket.off("userUpdated");
+        socket.off("messagesRead");
+        socket.off("messageDeleted");
+        socket.off("conversationCleared");
+        socket.off("connectionChanged");
 
-        socket.on("newMessage", (newMessage: MessagesType) => {
+        // dedupe guard: drop a re-delivered echo of a message we already have
+        // (the sending tab appended it from the HTTP response already)
+        const handleNewMessage = (newMessage: MessagesType & { unreadCount?: number; echo?: boolean }) => {
             const senderId = String(newMessage.senderId);
+            const { selectedUser, authUser } = {
+                selectedUser: get().selectedUser,
+                authUser: useAuthStore.getState().authUser,
+            };
+            // server echo of MY OWN send to this tab (multi-device sync):
+            // merge only if this chat is open and the bubble is missing
+            if (newMessage.echo && authUser && senderId === authUser._id) {
+                if (selectedUser && String(newMessage.receiverId) === selectedUser._id) {
+                    set((state) => ({ messages: mergeMessages(state.messages, [newMessage]) }));
+                }
+                return;
+            }
             if (selectedUser && senderId === selectedUser._id) {
                 // this conversation is OPEN -> the server marks it read on the
                 // next getMessages; merge the bubble immediately (req. 8/9)
@@ -173,7 +194,8 @@ export const useChatStore = create<ChatStoreType>((set, get) => ({
             // conversation closed -> raise their badge (my own messages never
             // reach this client as "newMessage", so req. 5 holds)
             get().applyIncomingUnread(senderId);
-        });
+        };
+        socket.on("newMessage", handleNewMessage);
 
         // the other side edited a message -> update it in place
         socket.on("messageEdited", (updated: MessagesType) => {
@@ -196,6 +218,22 @@ export const useChatStore = create<ChatStoreType>((set, get) => ({
             }));
         });
 
+        // the other side deleted a message for everyone -> remove it live
+        socket.on("messageDeleted", (data: { messageId: string; scope: string }) => {
+            if (data.scope !== "all") return;
+            set((state) => ({ messages: state.messages.filter((m) => m._id !== data.messageId) }));
+            get().fetchUnreadCounts();
+        });
+
+        // the other side cleared the whole conversation -> empty it live
+        socket.on("conversationCleared", (data: { peerId: string }) => {
+            const sel = get().selectedUser;
+            if (sel && sel._id === data.peerId) {
+                set({ messages: [] });
+            }
+            get().fetchUnreadCounts();
+        });
+
         // a contact changed their name/email/avatar -> refresh every list live
         socket.on("userUpdated", (u: { _id: string; fullName?: string; email?: string; username?: string | null; profilePic?: string }) => {
             set((state) => ({
@@ -205,6 +243,13 @@ export const useChatStore = create<ChatStoreType>((set, get) => ({
                         ? { ...state.selectedUser, ...u }
                         : state.selectedUser,
             }));
+        });
+
+        // a friend request was accepted -> the new contact appears in the
+        // sidebar instantly (no refresh needed)
+        socket.on("connectionChanged", () => {
+            get().getUsers();
+            get().fetchUnreadCounts();
         });
     },
 
@@ -216,6 +261,9 @@ export const useChatStore = create<ChatStoreType>((set, get) => ({
         socket.off("messageEdited");
         socket.off("userUpdated");
         socket.off("messagesRead");
+        socket.off("messageDeleted");
+        socket.off("conversationCleared");
+        socket.off("connectionChanged");
     },
 
     setSelectedUser: (selectedUser) => set({ selectedUser, messages: [] }),

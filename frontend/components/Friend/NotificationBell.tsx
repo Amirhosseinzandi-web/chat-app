@@ -19,14 +19,17 @@ const NotificationBell = () => {
         return () => clearInterval(iv);
     }, [fetchNotifications]);
 
-    // LIVE badge: the server pushes a notification the moment it is created
+    // LIVE badge: the server pushes a notification the moment it is created.
+    // Re-attached on reconnect so a dropped socket never silences the bell.
     useEffect(() => {
         const socket = useAuthStore.getState().socket;
         if (!socket) return;
         const onNew = () => fetchNotifications();
         socket.on("newNotification", onNew);
+        socket.on("connect", onNew); // catch up on reconnect too
         return () => {
             socket.off("newNotification", onNew);
+            socket.off("connect", onNew);
         };
     }, [fetchNotifications]);
 

@@ -21,6 +21,8 @@ const { getUsers, users, selectedUser, setSelectedUser, isUsersLoading, unreadCo
 
     useEffect(() => {
         fetchGroups();
+        // socket events (newGroupMessage / groupCreated / groupUpdated ...) keep
+        // the list live; the 30s poll is only a safety net for missed events
         const iv = setInterval(fetchGroups, 30000);
         return () => clearInterval(iv);
     }, [fetchGroups]);
@@ -33,7 +35,8 @@ const { getUsers, users, selectedUser, setSelectedUser, isUsersLoading, unreadCo
     useEffect(() => {
         getUsers();
         fetchUnreadCounts();
-        // cross-device truth: badges re-sync periodically (req. 6)
+        // socket events (newMessage / connectionChanged / messagesRead) keep
+        // the badges live; the 30s poll is only a safety net (req. 6)
         const iv = setInterval(fetchUnreadCounts, 30000);
         return () => clearInterval(iv);
     }, [getUsers, fetchUnreadCounts]);

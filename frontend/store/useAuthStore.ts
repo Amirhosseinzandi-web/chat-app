@@ -211,6 +211,37 @@ export const useAuthStore = create<AuthStoreType>((set, get) => ({
                 });
             }).catch(() => {});
         });
+
+        // REAL-TIME CATCH-UP: a reconnect can happen after the server missed
+        // events (Render restarts, dropped connection, tab sleep). Resync
+        // everything the user might have missed so nothing waits for a
+        // manual refresh. Only on REconnect (not the first connect - the
+        // initial loads already fetch everything).
+        let firstConnect = true;
+        newSocket.on("connect", () => {
+            if (firstConnect) { firstConnect = false; return; }
+            // resync the session's stores after a reconnect
+            import("@/store/useChatStore").then(({ useChatStore }) => {
+                useChatStore.getState().getUsers();
+                useChatStore.getState().fetchUnreadCounts();
+                const sel = useChatStore.getState().selectedUser;
+                if (sel) useChatStore.getState().getMessages(sel._id);
+            }).catch(() => {});
+            import("@/store/useGroupStore").then(({ useGroupStore }) => {
+                useGroupStore.getState().fetchGroups();
+            }).catch(() => {});
+            import("@/store/useFriendStore").then(({ useFriendStore }) => {
+                useFriendStore.getState().fetchNotifications();
+            }).catch(() => {});
+        });
+
+        // (re)attach the global chat listeners on every (re)connect - the
+        // socket may have been torn down while we were away
+        newSocket.on("connect", () => {
+            import("@/store/useChatStore").then(({ useChatStore }) => {
+                useChatStore.getState().subscribeToNewMessages();
+            }).catch(() => {});
+        });
     },
 
     disconnectSocket: () => {

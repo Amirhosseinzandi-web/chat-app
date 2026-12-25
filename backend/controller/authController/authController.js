@@ -1,7 +1,7 @@
 import _ from "lodash";
 import userModel from "../../models/userModel.js";
 import bcrypt from "bcrypt"
-import { io, getReciverSocketId } from "../../lib/socket.js"
+import { emitToUser } from "../../lib/socket.js"
 import crypto from "crypto";
 import { sendMail } from "../../lib/mailer.js";
 import passwordResetModel from "../../models/passwordResetModel.js";
@@ -154,16 +154,13 @@ export const updateProfile = async (req, res) => {
             const { getConnectedUserIds } = await import("../../lib/connections.js");
             const contactIds = await getConnectedUserIds(updatedUser._id);
             for (const contactId of contactIds) {
-                const socketId = getReciverSocketId(contactId);
-                if (socketId) {
-                    io.to(socketId).emit("userUpdated", {
-                        _id: updatedUser._id,
-                        fullName: updatedUser.fullName,
-                        email: updatedUser.email,
-                        username: updatedUser.username,
-                        profilePic: updatedUser.profilePic,
-                    });
-                }
+                emitToUser(contactId, "userUpdated", {
+                    _id: updatedUser._id,
+                    fullName: updatedUser.fullName,
+                    email: updatedUser.email,
+                    username: updatedUser.username,
+                    profilePic: updatedUser.profilePic,
+                });
             }
         } catch (liveErr) {
             console.log("userUpdated fan-out skipped:", liveErr?.message || liveErr);

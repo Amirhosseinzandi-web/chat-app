@@ -56,9 +56,6 @@ const GroupChatPanel = ({ group, onBack }: { group: GroupType; onBack: () => voi
         bottomRef.current?.scrollIntoView({ behavior: "smooth" });
     }, [messages]);
 
-    // live group messages: the backend emits "newGroupMessage" to every online
-    // member when someone posts. Without this listener the panel only showed
-    // messages after a manual refresh.
     useEffect(() => {
         const socket = useAuthStore.getState().socket;
         if (!socket) return;
@@ -70,7 +67,24 @@ const GroupChatPanel = ({ group, onBack }: { group: GroupType; onBack: () => voi
             );
         };
         socket.on("newGroupMessage", onNewGroupMessage);
-        return () => { socket.off("newGroupMessage", onNewGroupMessage); };
+        const reattach = () => {
+            // a reconnect means messages may have been missed while away -
+            // refetch the history (dedupe keeps the live ones) and re-attach
+            socket.off("newGroupMessage", onNewGroupMessage);
+            socket.on("newGroupMessage", onNewGroupMessage);
+            axiosInstance.get("/api/group/" + group._id + "/messages")
+                .then((res) => setMessages((prev) => {
+                    const byId = new Map<string, GroupMessage>();
+                    for (const m of [...(res.data.messages || []), ...prev]) byId.set(m._id, m);
+                    return [...byId.values()].sort((a, b) => new Date(a.createdAt).getTime() - new Date(b.createdAt).getTime());
+                }))
+                .catch(() => {});
+        };
+        socket.on("connect", reattach);
+        return () => {
+            socket.off("newGroupMessage", onNewGroupMessage);
+            socket.off("connect", reattach);
+        };
     }, [group._id]);
 
     // same downscale pipeline as the private-chat composer (canvas -> small JPEG)

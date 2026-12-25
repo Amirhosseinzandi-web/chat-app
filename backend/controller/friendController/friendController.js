@@ -2,16 +2,15 @@ import mongoose from "mongoose";
 import userModel from "../../models/userModel.js";
 import friendRequestModel from "../../models/friendRequestModel.js";
 import notificationModel from "../../models/notificationModel.js";
-import { io, getReciverSocketId } from "../../lib/socket.js";
+import { emitToUser } from "../../lib/socket.js";
 import { getConnectedUserIds } from "../../lib/connections.js";
 
 // the only fields anyone may ever see about another user
 export const PUBLIC_USER_FIELDS = "_id fullName username profilePic";
 
-/** Push a live in-app notification to every open tab of a user. */
+/** Push a live in-app notification to every open tab/device of a user. */
 export const emitNotification = (userId, notification) => {
-    const socketId = getReciverSocketId(String(userId));
-    if (socketId) io.to(socketId).emit("newNotification", notification);
+    emitToUser(userId, "newNotification", notification);
 };
 
 /** Create (or re-raise) an in-app notification. Never throws into a request. */
@@ -212,6 +211,11 @@ const notifyAccepted = async (meId, otherId) => {
 
     const me = await userModel.findById(meId).select("fullName");
     const other = await userModel.findById(otherId).select("fullName");
+
+    // real-time: both sides get the new contact in their sidebar instantly
+    // (the receiver fetches the user list on this event - no refresh needed)
+    emitToUser(otherId, "connectionChanged", { peerId: String(meId) });
+    emitToUser(meId, "connectionChanged", { peerId: String(otherId) });
 
     await createNotification({
         userId: otherId,

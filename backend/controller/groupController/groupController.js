@@ -1,7 +1,7 @@
 import groupModel from "../../models/groupModel.js";
 import messageModel from "../../models/messageModel.js";
 import userModel from "../../models/userModel.js";
-import { io, getReciverSocketId, getUserSocketMap } from "../../lib/socket.js";
+import { emitToUser } from "../../lib/socket.js";
 import { getConnectedUserIds } from "../../lib/connections.js";
 import mongoose from "mongoose";
 // role of a user in a group: "owner" | "admin" | "member" | null
@@ -65,6 +65,19 @@ export const createGroup = async (req, res) => {
             createdBy: me,
         });
         res.status(201).json(group);
+        // real-time: the other members get the new group instantly
+        for (const memberId of group.members) {
+            if (String(memberId) === String(me)) continue;
+            emitToUser(memberId, "groupCreated", {
+                _id: group._id,
+                name: group.name,
+                avatar: group.avatar || "",
+                memberCount: group.members.length,
+                createdAt: group.createdAt,
+                lastMessage: null,
+                unreadCount: 0,
+            });
+        }
     } catch (err) {
         console.log("error in createGroup, error is ==> " + err.message);
         return res.status(500).json({ message: "server-error" });
@@ -177,14 +190,13 @@ export const sendGroupMessage = async (req, res) => {
             forwardedFromName,
         });
         res.status(201).json(newMessage);
-        // real-time: emit to every online member except the sender
-        const socketMap = getUserSocketMap();
+        // echo to the SENDER's other tabs/devices (the sending tab already
+        // appended the bubble locally) so multi-device stays in sync
+        emitToUser(me, "newGroupMessage", { ...newMessage.toObject(), groupId: id, groupName: group.name, echo: true });
+        // real-time: every other member, on every tab/device
         for (const memberId of group.members) {
             if (String(memberId) === String(me)) continue;
-            const sid = socketMap[String(memberId)];
-            if (sid) {
-                io.to(sid).emit("newGroupMessage", { ...newMessage.toObject(), groupId: id, groupName: group.name });
-            }
+            emitToUser(memberId, "newGroupMessage", { ...newMessage.toObject(), groupId: id, groupName: group.name });
         }
     } catch (err) {
         console.log("error in sendGroupMessage, error is ==> " + err.message);
@@ -268,14 +280,10 @@ export const updateGroup = async (req, res) => {
         await group.save();
         res.status(200).json({ _id: group._id, name: group.name, description: group.description, avatar: group.avatar });
 
-        // real-time: tell every member the group info changed
-        const socketMap = getUserSocketMap();
+        // real-time: tell every other member the group info changed
         for (const memberId of group.members) {
             if (String(memberId) === String(me)) continue;
-            const sid = socketMap[String(memberId)];
-            if (sid) {
-                io.to(sid).emit("groupUpdated", { groupId: String(group._id), name: group.name, description: group.description, avatar: group.avatar });
-            }
+            emitToUser(memberId, "groupUpdated", { groupId: String(group._id), name: group.name, description: group.description, avatar: group.avatar });
         }
     } catch (err) {
         console.log("error in updateGroup, error is ==> " + err.message);
@@ -318,12 +326,22 @@ export const addMembers = async (req, res) => {
         );
         const refreshed = await groupModel.findById(id);
         res.status(200).json({ added: valid, memberCount: refreshed.members.length });
+        // the newly-added members learn about the group instantly (no refresh)
+        for (const newId of valid) {
+            emitToUser(newId, "groupCreated", {
+                _id: group._id,
+                name: group.name,
+                avatar: group.avatar || "",
+                memberCount: refreshed.members.length,
+                createdAt: group.createdAt,
+                lastMessage: null,
+                unreadCount: 0,
+            });
+        }
 
-        // real-time: members list changed
-        const socketMap = getUserSocketMap();
+        // real-time: members list changed (every tab/device of each member)
         for (const memberId of group.members) {
-            const sid = socketMap[String(memberId)];
-            if (sid) io.to(sid).emit("groupMembersChanged", { groupId: String(group._id), memberCount: group.members.length });
+            emitToUser(memberId, "groupMembersChanged", { groupId: String(group._id), memberCount: group.members.length });
         }
     } catch (err) {
         console.log("error in addMembers, error is ==> " + err.message);
@@ -356,15 +374,11 @@ export const removeMember = async (req, res) => {
         await group.save();
         res.status(200).json({ removed: userId, memberCount: group.members.length });
 
-        // real-time: the removed user loses access immediately
-        const socketMap = getUserSocketMap();
-        const removedSid = socketMap[String(userId)];
-        if (removedSid) {
-            io.to(removedSid).emit("groupMemberRemoved", { groupId: String(group._id) });
-        }
+        // real-time: the removed user loses access immediately (every device),
+        // remaining members see the new member count
+        emitToUser(userId, "groupMemberRemoved", { groupId: String(group._id) });
         for (const memberId of group.members) {
-            const sid = socketMap[String(memberId)];
-            if (sid) io.to(sid).emit("groupMembersChanged", { groupId: String(group._id), memberCount: group.members.length });
+            emitToUser(memberId, "groupMembersChanged", { groupId: String(group._id), memberCount: group.members.length });
         }
     } catch (err) {
         console.log("error in removeMember, error is ==> " + err.message, err.errors || "");
@@ -426,10 +440,8 @@ export const leaveGroup = async (req, res) => {
         await group.save();
         res.status(200).json({ message: "left the group" });
 
-        const socketMap = getUserSocketMap();
         for (const memberId of group.members) {
-            const sid = socketMap[String(memberId)];
-            if (sid) io.to(sid).emit("groupMembersChanged", { groupId: String(group._id), memberCount: group.members.length });
+            emitToUser(memberId, "groupMembersChanged", { groupId: String(group._id), memberCount: group.members.length });
         }
     } catch (err) {
         console.log("error in leaveGroup, error is ==> " + err.message);
@@ -463,11 +475,9 @@ export const deleteGroup = async (req, res) => {
         await messageModel.deleteMany({ receiverId: id, isGroup: true });
         res.status(200).json({ message: "group deleted" });
 
-        // real-time: everyone loses the group
-        const socketMap = getUserSocketMap();
+        // real-time: everyone loses the group (every tab/device)
         for (const memberId of (deleted.members || [])) {
-            const sid = socketMap[String(memberId)];
-            if (sid) io.to(sid).emit("groupDeleted", { groupId: String(id) });
+            emitToUser(memberId, "groupDeleted", { groupId: String(id) });
         }
     } catch (err) {
         console.log("error in deleteGroup, error is ==> " + err.message);

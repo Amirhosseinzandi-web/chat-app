@@ -16,7 +16,7 @@ import PhotoViewer from "../shared/PhotoViewer";
 import { computeSeparators, dayLabel, dayKey } from "@/lib/dateSeparators";
 
 const ChatContainerComponent = () => {
-    const { messages, getMessages, isMessagesLoading, selectedUser, subscribeToNewMessages, unsubscribeFromNewMessages, users } = useChatStore();
+    const { messages, getMessages, isMessagesLoading, selectedUser, users } = useChatStore();
     const { authUser, onlineUsers } = useAuthStore();
 
     const messagesEndRef = useRef<HTMLDivElement | null>(null);
@@ -35,11 +35,12 @@ const ChatContainerComponent = () => {
     useEffect(() => {
         if (selectedUser) {
             getMessages(selectedUser._id);
-            subscribeToNewMessages();
         }
         // switching chats leaves selection mode (like Telegram)
         setSelectedIds(new Set());
-        return () => unsubscribeFromNewMessages();
+        // NOTE: socket listeners are GLOBAL now (subscribed once when the
+        // socket connects - see useAuthStore.connectSocket), so they keep
+        // working even when no chat is open and survive chat switching.
     }, [selectedUser]);
 
     useEffect(() => {
