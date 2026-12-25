@@ -12,6 +12,7 @@ import MessageSkeleton from "../skeletons/MessageSkeleton";
 import GroupInfoPanel from "./GroupInfoPanel";
 import { Fragment } from "react";
 import { computeSeparators, dayLabel, dayKey } from "@/lib/dateSeparators";
+import { textDirection } from "@/lib/textDirection";
 
 type GroupMessage = {
     _id: string
@@ -255,9 +256,10 @@ const GroupChatPanel = ({ group, onBack }: { group: GroupType; onBack: () => voi
                                     ))}
                                 </div>
                             )}
-                            <div className={"min-w-0 max-w-[78%] sm:max-w-[70%] rounded-2xl px-3 py-2 shadow-sm " + (own
+                            <div dir={textDirection(m.text)}
+                                className={"min-w-0 max-w-[78%] sm:max-w-[70%] rounded-2xl px-3 py-2 shadow-sm " + (own
                                 ? "bg-primary text-primary-content rounded-br-md"
-                                : "bg-base-100 rounded-bl-md")}>
+                                : "bg-base-100 rounded-bl-md") + (textDirection(m.text) === "rtl" ? " text-right" : "")}> 
                                 {/* colored sender name - the key Telegram cue that
                                     tells you WHICH member wrote this */}
                                 {showSender && (
@@ -280,7 +282,7 @@ const GroupChatPanel = ({ group, onBack }: { group: GroupType; onBack: () => voi
                                     </div>
                                 )}
                                 {m.text && <p className="whitespace-pre-wrap break-words">{m.text}</p>}
-                                <div className={"text-[10px] opacity-60 mt-1 flex items-center gap-1 " + (own ? "justify-end" : "justify-start")}>
+                                <div dir="ltr" className={"text-[10px] opacity-60 mt-1 flex items-center gap-1 " + (own ? "justify-end" : "justify-start")}>
                                     {formatMessageTime(m.createdAt)}
                                     {own && (m.readBy && m.readBy.length > 1 ? <span aria-label="Seen">✓✓</span> : <span aria-label="Sent">✓</span>)}
                                 </div>

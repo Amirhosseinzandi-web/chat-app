@@ -11,6 +11,7 @@ import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import toast from "react-hot-toast";
 import { useLongPress } from "@/hooks/useLongPress";
+import { textDirection } from "@/lib/textDirection";
 
 type Pos = { x: number; y: number };
 
@@ -174,6 +175,7 @@ const MessageRow = ({
                         if (!selecting) setMenu({ x: e.clientX, y: e.clientY });
                     }}
                     style={{ touchAction: "auto" }}
+                    dir={textDirection(message.text)}
                     className={
                         "chat-bubble rounded-2xl no-touch-callout select-none " +
                         (isOwn
@@ -225,9 +227,9 @@ const MessageRow = ({
                             />
                         </div>
                     )}
-                    {message.text && <p>{message.text}</p>}
+                    {message.text && <p className="whitespace-pre-wrap break-words">{message.text}</p>}
                     {isOwn && (
-                        <div className="flex items-center justify-end gap-0.5 mt-0.5 -mb-1">
+                        <div className="flex items-center gap-0.5 mt-0.5 -mb-1" dir="ltr" style={{ justifyContent: textDirection(message.text) === "rtl" ? "flex-start" : "flex-end" }}>
                             {message.readBy && message.readBy.length > 0 ? (
                                 <CheckCheck className="size-3.5 text-primary-content" aria-label="Read" />
                             ) : (
