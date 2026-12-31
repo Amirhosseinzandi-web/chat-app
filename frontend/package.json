@@ -43,7 +43,7 @@
     "glob": "^10.5.0",
     "flatted": "^3.4.2",
     "picomatch": "^2.3.2",
-    "ws": "^8.20.1",
+    "ws": "^8.2.1",
     "socket.io-parser": "^4.2.7",
     "nanoid": "^3.3.16",
     "postcss-selector-parser": "^6.1.3",
